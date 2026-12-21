@@ -1,26 +1,141 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-syne);
+  --font-sans: var(--font-space);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --bg-obsidian: #040406;
+  --bg-charcoal: #0a0a0e;
+  --accent-crimson: #dc2626;
+  --accent-crimson-bright: #ef4444;
+  --text-primary: #f4f4f5;
+  --text-muted: #71717a;
+}
+
+html,
+body {
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  overscroll-behavior: none;
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  body,
+  a,
+  button,
+  [role="button"] {
+    cursor: none !important;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* Subtle organic film grain */
+.film-grain {
+  position: fixed;
+  inset: -50%;
+  width: 200%;
+  height: 200%;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0.42;
+  animation: grainDrift 9s steps(8) infinite;
+}
+
+/* Cinematic vignette */
+.cinematic-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 40%,
+    rgba(4, 4, 6, 0.58) 82%,
+    rgba(2, 2, 4, 0.94) 100%
+  );
+}
+
+/* Architectural laser scanline sweep on project visual hover */
+.scanline-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.9), transparent);
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.8);
+  opacity: 0;
+  transform: translateY(-100%);
+  transition: opacity 0.25s ease;
+}
+
+.group:hover .scanline-sweep {
+  opacity: 1;
+  animation: scanSweep 2.2s linear infinite;
+}
+
+@keyframes scanSweep {
+  0% { top: -4%; }
+  100% { top: 104%; }
+}
+
+/* Continuous kinetic ticker */
+.kinetic-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.kinetic-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes marqueeScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes grainDrift {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1.5%, 1.5%); }
+  50% { transform: translate(1.5%, -1%); }
+  75% { transform: translate(-1%, -1.5%); }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: #040406;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #dc2626;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-grain,
+  .kinetic-track,
+  .group:hover .scanline-sweep {
+    animation: none;
+  }
 }
