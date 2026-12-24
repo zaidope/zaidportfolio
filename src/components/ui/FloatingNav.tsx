@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 
 const NAV_ITEMS = [
@@ -35,6 +36,16 @@ export default function FloatingNav({ visible }: { visible: boolean }) {
             </a>
           </li>
         ))}
+        <li className="hidden md:block">
+          <Link
+            href="/"
+            data-cursor="3D LAB"
+            className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-sky-300 hover:text-white border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 transition-colors rounded-full whitespace-nowrap"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+            Studio
+          </Link>
+        </li>
       </ul>
     </motion.nav>
   );
