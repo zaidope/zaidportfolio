@@ -8,6 +8,8 @@ import { SITE_CONFIG, TIMELINE_ENTRIES } from "@/data/portfolio";
 interface UltrawideMonitorContentProps {
   scrollStep: number;
   reducedMotion?: boolean;
+  compactMobile?: boolean;
+  externalIdx?: number | null;
 }
 
 const WAVE_BARS = [0.3, 0.75, 0.5, 0.9, 0.4, 0.65, 0.85, 0.35];
@@ -15,6 +17,8 @@ const WAVE_BARS = [0.3, 0.75, 0.5, 0.9, 0.4, 0.65, 0.85, 0.35];
 export default function UltrawideMonitorContent({
   scrollStep,
   reducedMotion = false,
+  compactMobile = false,
+  externalIdx = null,
 }: UltrawideMonitorContentProps) {
   const clampedScrollStep = Math.max(
     0,
@@ -26,10 +30,54 @@ export default function UltrawideMonitorContent({
   } | null>(null);
 
   const timelineIdx =
-    override && override.forScrollStep === clampedScrollStep
+    externalIdx !== null && externalIdx >= 0
+      ? Math.min(TIMELINE_ENTRIES.length - 1, externalIdx)
+      : override && override.forScrollStep === clampedScrollStep
       ? override.idx
       : clampedScrollStep;
   const entry = TIMELINE_ENTRIES[timelineIdx] ?? TIMELINE_ENTRIES[0];
+
+  if (compactMobile) {
+    return (
+      <div className="relative w-[1024px] h-[432px] bg-[#06090f] text-zinc-100 overflow-clip select-none flex flex-col justify-between p-9 border-2 border-zinc-800">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-35"
+          style={{
+            background:
+              "radial-gradient(circle at 20% 70%, rgba(16,185,129,0.35), transparent 55%)",
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between font-mono text-lg tracking-widest uppercase border-b border-zinc-800 pb-3">
+          <span className="text-emerald-400">05 // ULTRAWIDE TERMINAL</span>
+          <span className="text-zinc-300">{`0${timelineIdx + 1} / 0${TIMELINE_ENTRIES.length}`}</span>
+        </div>
+        <div className="relative z-10 grid grid-cols-12 gap-8 items-center my-auto">
+          <div className="col-span-7 space-y-3 border-r border-zinc-800 pr-6">
+            <span className="font-mono text-lg text-emerald-400 uppercase block">
+              {entry.period}
+            </span>
+            <h2 className="font-display text-4xl font-extrabold text-white leading-tight">
+              {entry.title}
+            </h2>
+            <p className="font-mono text-lg text-zinc-300">{entry.subtitle}</p>
+          </div>
+          <div className="col-span-5 text-center space-y-2">
+            <span className="font-mono text-base text-emerald-400 uppercase tracking-widest block">
+              INITIATE CONNECTION
+            </span>
+            <div className="font-display text-5xl font-extrabold text-white leading-none">
+              LET&apos;S BUILD.
+            </div>
+          </div>
+        </div>
+        <div className="relative z-10 flex items-center justify-between font-mono text-base text-zinc-400 uppercase border-t border-zinc-800 pt-3">
+          <span>21:9 STUDIO DISPLAY</span>
+          <span>SCROLL DOWN FOR CLASSIC</span>
+        </div>
+      </div>
+    );
+  }
 
   const selectManual = (idx: number) => {
     setOverride({ forScrollStep: clampedScrollStep, idx });

@@ -13,7 +13,7 @@ import {
 } from "./studioConfig";
 import { createStudioTextures } from "./proceduralTextures";
 import StudioRoom from "./StudioRoom";
-import StudioScreens from "./StudioScreens";
+import StudioScreens, { MobileScreenOverrides } from "./StudioScreens";
 import StudioDeskAndProps from "./StudioDeskAndProps";
 import StudioGateAndExterior from "./StudioGateAndExterior";
 import StudioCameraRig from "./StudioCameraRig";
@@ -25,7 +25,9 @@ interface StudioSceneProps {
   introDone: boolean;
   reducedMotion: boolean;
   isLowTier: boolean;
+  isMobile: boolean;
   chapters: StudioScrollChapters;
+  mobileOverrides: MobileScreenOverrides;
   onIntroComplete: () => void;
   onChaptersChange: (chapters: StudioScrollChapters) => void;
   onOpenProject: (project: ProjectItem) => void;
@@ -116,7 +118,9 @@ function StudioInterior({
   introDone,
   reducedMotion,
   isLowTier,
+  isMobile,
   chapters,
+  mobileOverrides,
   portalRef,
   onIntroComplete,
   onChaptersChange,
@@ -140,6 +144,7 @@ function StudioInterior({
         initialStationIdx={initialStationIdx}
         introDone={introDone}
         reducedMotion={reducedMotion}
+        isPortrait={isMobile}
         gateOpenRef={gateOpenRef}
         onIntroComplete={onIntroComplete}
         onChaptersChange={onChaptersChange}
@@ -147,25 +152,28 @@ function StudioInterior({
       <StudioRoom
         textures={textures}
         isLowTier={isLowTier}
+        isMobile={isMobile}
         reducedMotion={reducedMotion}
       />
       <StudioGateAndExterior
         textures={textures}
         gateOpenRef={gateOpenRef}
-        isLowTier={isLowTier}
+        isLowTier={isLowTier || isMobile}
       />
-      <StudioDeskAndProps textures={textures} isLowTier={isLowTier} />
+      <StudioDeskAndProps textures={textures} isLowTier={isLowTier || isMobile} />
       <StudioScreens
         textures={textures}
         isLowTier={isLowTier}
+        isMobile={isMobile}
         reducedMotion={reducedMotion}
         introDone={introDone}
         chapters={chapters}
+        mobileOverrides={mobileOverrides}
         portalRef={portalRef}
         onOpenProject={onOpenProject}
         onJumpToStation={onJumpToStation}
       />
-      {!reducedMotion && <StudioDustMotes reducedMotion={reducedMotion} />}
+      {!reducedMotion && !isMobile && <StudioDustMotes reducedMotion={reducedMotion} />}
     </>
   );
 }
@@ -177,7 +185,9 @@ export default function StudioScene({
   introDone,
   reducedMotion,
   isLowTier,
+  isMobile,
   chapters,
+  mobileOverrides,
   onIntroComplete,
   onChaptersChange,
   onOpenProject,
@@ -185,30 +195,39 @@ export default function StudioScene({
   fallback,
 }: StudioSceneProps) {
   const portalRef = useRef<HTMLDivElement | null>(null);
-  const [dpr, setDpr] = useState<number>(isLowTier ? 1 : 1.25);
+  const [dpr, setDpr] = useState<number>(isLowTier || isMobile ? 1 : 1.25);
 
   const initialCamera = useMemo(() => {
     if (!introDone) {
       return {
-        position: [-3.6, 11.8, 25.5] as [number, number, number],
-        fov: 52,
+        position: (isMobile ? [-2.4, 11.4, 26.8] : [-3.6, 11.8, 25.5]) as [
+          number,
+          number,
+          number,
+        ],
+        fov: isMobile ? 66 : 52,
       };
     }
     const pos = new THREE.Vector3();
     const tgt = new THREE.Vector3();
-    const { fov } = evaluateStationLandingPose(initialStationIdx, pos, tgt);
+    const { fov } = evaluateStationLandingPose(
+      initialStationIdx,
+      pos,
+      tgt,
+      isMobile
+    );
     return {
       position: [pos.x, pos.y, pos.z] as [number, number, number],
       fov,
     };
-  }, [introDone, initialStationIdx]);
+  }, [introDone, initialStationIdx, isMobile]);
 
   return (
     <WebGLErrorBoundary fallback={fallback}>
       <div ref={portalRef} className="fixed inset-0 z-10">
         <Canvas
-          shadows={{ type: THREE.PCFShadowMap }}
-          dpr={dpr}
+          shadows={isMobile ? false : { type: THREE.PCFShadowMap }}
+          dpr={isMobile ? 1 : dpr}
           camera={{
             position: initialCamera.position,
             fov: initialCamera.fov,
@@ -216,27 +235,31 @@ export default function StudioScene({
             far: 72,
           }}
           gl={{
-            antialias: !isLowTier,
+            antialias: !isLowTier && !isMobile,
             powerPreference: "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.14,
+            toneMappingExposure: isMobile ? 1.2 : 1.14,
           }}
         >
-          <PerformanceMonitor
-            onDecline={() => setDpr(1)}
-            onIncline={() => setDpr(isLowTier ? 1 : Math.min(1.35, window.devicePixelRatio || 1))}
-          />
+          {!isMobile && (
+            <PerformanceMonitor
+              onDecline={() => setDpr(1)}
+              onIncline={() =>
+                setDpr(isLowTier ? 1 : Math.min(1.35, window.devicePixelRatio || 1))
+              }
+            />
+          )}
           <color attach="background" args={["#06070a"]} />
           <fog attach="fog" args={["#06070a", 18.0, 50]} />
 
-          <ambientLight intensity={0.48} color="#c2d6f4" />
-          <hemisphereLight args={["#8fd3ff", "#2e2017", 0.56]} />
+          <ambientLight intensity={isMobile ? 0.65 : 0.48} color="#c2d6f4" />
+          <hemisphereLight args={["#8fd3ff", "#2e2017", isMobile ? 0.68 : 0.56]} />
 
           <directionalLight
             position={[2.4, 4.35, 3.2]}
             intensity={1.6}
             color="#eef4ff"
-            castShadow
+            castShadow={!isMobile}
             shadow-mapSize={isLowTier ? [512, 512] : [1024, 1024]}
             shadow-camera-near={0.5}
             shadow-camera-far={18}
@@ -271,7 +294,9 @@ export default function StudioScene({
               introDone={introDone}
               reducedMotion={reducedMotion}
               isLowTier={isLowTier}
+              isMobile={isMobile}
               chapters={chapters}
+              mobileOverrides={mobileOverrides}
               portalRef={portalRef}
               onIntroComplete={onIntroComplete}
               onChaptersChange={onChaptersChange}

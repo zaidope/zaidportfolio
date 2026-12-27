@@ -19,6 +19,7 @@ interface StudioCameraRigProps {
   initialStationIdx: number;
   introDone: boolean;
   reducedMotion: boolean;
+  isPortrait: boolean;
   gateOpenRef: React.MutableRefObject<number>;
   onIntroComplete: () => void;
   onChaptersChange: (chapters: StudioScrollChapters) => void;
@@ -30,6 +31,7 @@ export default function StudioCameraRig({
   initialStationIdx,
   introDone,
   reducedMotion,
+  isPortrait,
   gateOpenRef,
   onIntroComplete,
   onChaptersChange,
@@ -82,7 +84,8 @@ export default function StudioCameraRig({
       const dest = evaluateStationLandingPose(
         req.stationIdx,
         f.endPos,
-        f.endTarget
+        f.endTarget,
+        isPortrait
       );
       f.endFov = dest.fov;
       f.destScroll = dest.scroll;
@@ -116,7 +119,8 @@ export default function StudioCameraRig({
         const { fov, gateOpenAmount } = evaluateIntroAnimation(
           p,
           basePos.current,
-          baseTarget.current
+          baseTarget.current,
+          isPortrait
         );
         gateOpenRef.current = gateOpenAmount;
         activeTargetRef.current.copy(baseTarget.current);
@@ -198,7 +202,8 @@ export default function StudioCameraRig({
     const { fov, chapters } = evaluateStudioCamera(
       smoothedScrollRef.current,
       basePos.current,
-      baseTarget.current
+      baseTarget.current,
+      isPortrait
     );
     activeTargetRef.current.copy(baseTarget.current);
 

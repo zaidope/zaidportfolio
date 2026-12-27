@@ -9,6 +9,7 @@ import { StudioTextureSet } from "./proceduralTextures";
 interface StudioRoomProps {
   textures: StudioTextureSet;
   isLowTier: boolean;
+  isMobile?: boolean;
   reducedMotion: boolean;
 }
 
@@ -142,6 +143,7 @@ function FramedStudioPrint({
 export default function StudioRoom({
   textures,
   isLowTier,
+  isMobile = false,
 }: StudioRoomProps) {
   const { width, depth, height, backWallZ, leftWallX, rightWallX } =
     ROOM_DIMENSIONS;
@@ -149,7 +151,7 @@ export default function StudioRoom({
   return (
     <group>
       {/* 100% Procedural Local Studio Reflections (Cool Slate + Warm Honey Tungsten) */}
-      <Environment frames={1} resolution={128}>
+      <Environment frames={1} resolution={isMobile ? 64 : 128}>
         <color attach="background" args={["#07090f"]} />
         <Lightformer
           form="rect"

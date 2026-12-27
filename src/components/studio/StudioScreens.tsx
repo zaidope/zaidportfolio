@@ -16,12 +16,22 @@ import ProjectorWallContent from "./screens/ProjectorWallContent";
 import StandardMonitorContent from "./screens/StandardMonitorContent";
 import UltrawideMonitorContent from "./screens/UltrawideMonitorContent";
 
+export interface MobileScreenOverrides {
+  expIdx: number | null;
+  projectIdx: number | null;
+  monitorMode: "architecture" | "skills" | null;
+  monitorIdx: number | null;
+  timelineIdx: number | null;
+}
+
 interface StudioScreensProps {
   textures: StudioTextureSet;
   isLowTier: boolean;
+  isMobile: boolean;
   reducedMotion: boolean;
   introDone: boolean;
   chapters: StudioScrollChapters;
+  mobileOverrides: MobileScreenOverrides;
   portalRef: React.RefObject<HTMLDivElement | null>;
   onOpenProject: (project: ProjectItem) => void;
   onJumpToStation: (stationIdx: number) => void;
@@ -97,9 +107,11 @@ const beamFragmentShader = /* glsl */ `
 export default function StudioScreens({
   textures,
   isLowTier,
+  isMobile,
   reducedMotion,
   introDone,
   chapters,
+  mobileOverrides,
   portalRef,
   onOpenProject,
   onJumpToStation,
@@ -222,6 +234,8 @@ export default function StudioScreens({
               scrollStep={chapters.tvStep}
               onOpenProject={onOpenProject}
               reducedMotion={reducedMotion}
+              compactMobile={isMobile}
+              externalIdx={isMobile ? mobileOverrides.projectIdx : null}
             />
           </ScreenFocusTarget>
         </Html>
@@ -293,6 +307,8 @@ export default function StudioScreens({
             <ProjectorWallContent
               scrollStep={chapters.projectorStep}
               reducedMotion={reducedMotion}
+              compactMobile={isMobile}
+              externalIdx={isMobile ? mobileOverrides.expIdx : null}
             />
           </ScreenFocusTarget>
         </Html>
@@ -426,6 +442,9 @@ export default function StudioScreens({
             <StandardMonitorContent
               scrollStep={chapters.monitorStep}
               reducedMotion={reducedMotion}
+              compactMobile={isMobile}
+              externalMode={isMobile ? mobileOverrides.monitorMode : null}
+              externalIdx={isMobile ? mobileOverrides.monitorIdx : null}
             />
           </ScreenFocusTarget>
         </Html>
@@ -514,6 +533,8 @@ export default function StudioScreens({
             <UltrawideMonitorContent
               scrollStep={chapters.ultrawideStep}
               reducedMotion={reducedMotion}
+              compactMobile={isMobile}
+              externalIdx={isMobile ? mobileOverrides.timelineIdx : null}
             />
           </ScreenFocusTarget>
         </Html>

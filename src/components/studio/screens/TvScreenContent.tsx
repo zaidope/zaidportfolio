@@ -9,12 +9,16 @@ interface TvScreenContentProps {
   scrollStep: number;
   onOpenProject: (project: ProjectItem) => void;
   reducedMotion?: boolean;
+  compactMobile?: boolean;
+  externalIdx?: number | null;
 }
 
 export default function TvScreenContent({
   scrollStep,
   onOpenProject,
   reducedMotion = false,
+  compactMobile = false,
+  externalIdx = null,
 }: TvScreenContentProps) {
   const [override, setOverride] = useState<{
     forScrollStep: number;
@@ -23,10 +27,61 @@ export default function TvScreenContent({
 
   const clampedScrollStep = Math.max(0, Math.min(PROJECTS.length - 1, scrollStep));
   const selectedIdx =
-    override && override.forScrollStep === clampedScrollStep
+    externalIdx !== null && externalIdx >= 0
+      ? Math.min(PROJECTS.length - 1, externalIdx)
+      : override && override.forScrollStep === clampedScrollStep
       ? override.idx
       : clampedScrollStep;
   const project = PROJECTS[selectedIdx] ?? PROJECTS[0];
+
+  if (compactMobile) {
+    return (
+      <div className="relative w-[920px] h-[518px] bg-[#080a10] text-zinc-100 overflow-clip select-none flex flex-col justify-between p-8 border-2 border-zinc-800">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-45"
+          style={{
+            background: `radial-gradient(circle at 28% 40%, ${project.accentColor}38, transparent 58%)`,
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between font-mono text-lg tracking-widest uppercase border-b border-zinc-800 pb-3">
+          <span style={{ color: project.accentColor }}>{`03 // ${project.category}`}</span>
+          <span className="text-zinc-300">{`0${selectedIdx + 1} / 0${PROJECTS.length}`}</span>
+        </div>
+        <div className="relative z-10 grid grid-cols-12 gap-7 items-center my-auto">
+          <div className="col-span-6 h-[310px] border border-zinc-700 overflow-hidden bg-black">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={project.imageSrc}
+              alt={project.title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="col-span-6 space-y-4">
+            <h2 className="font-display text-5xl font-extrabold text-white leading-none">
+              {project.title}
+            </h2>
+            <p className="font-mono text-lg uppercase tracking-wider" style={{ color: project.accentColor }}>
+              {project.subtitle}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {project.stack.slice(0, 4).map((t) => (
+                <span
+                  key={t}
+                  className="px-3 py-1 bg-zinc-900 border border-zinc-700 font-mono text-base text-zinc-200"
+                >
+                  {t}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="relative z-10 flex items-center justify-between font-mono text-base text-zinc-400 uppercase border-t border-zinc-800 pt-3">
+          <span className="truncate">{project.tagline}</span>
+        </div>
+      </div>
+    );
+  }
 
   const selectManual = (idx: number) => {
     setOverride({ forScrollStep: clampedScrollStep, idx });

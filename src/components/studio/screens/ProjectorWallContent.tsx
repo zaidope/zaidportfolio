@@ -8,6 +8,8 @@ import { EXPERIENCE, SITE_CONFIG } from "@/data/portfolio";
 interface ProjectorWallContentProps {
   scrollStep: number;
   reducedMotion?: boolean;
+  compactMobile?: boolean;
+  externalIdx?: number | null;
 }
 
 const EQ_BARS = [0.45, 0.85, 0.6, 0.95, 0.55, 0.78, 0.4];
@@ -15,6 +17,8 @@ const EQ_BARS = [0.45, 0.85, 0.6, 0.95, 0.55, 0.78, 0.4];
 export default function ProjectorWallContent({
   scrollStep,
   reducedMotion = false,
+  compactMobile = false,
+  externalIdx = null,
 }: ProjectorWallContentProps) {
   const [override, setOverride] = useState<{
     forScrollStep: number;
@@ -26,13 +30,71 @@ export default function ProjectorWallContent({
     Math.min(EXPERIENCE.length - 1, scrollStep)
   );
   const activeExpIdx =
-    override && override.forScrollStep === clampedScrollStep
+    externalIdx !== null && externalIdx >= 0
+      ? Math.min(EXPERIENCE.length - 1, externalIdx)
+      : override && override.forScrollStep === clampedScrollStep
       ? override.idx
       : clampedScrollStep;
   const activeExp = EXPERIENCE[activeExpIdx] ?? EXPERIENCE[0];
 
   const accentPalette = ["#38bdf8", "#f59e0b", "#10b981"];
   const activeAccent = accentPalette[activeExpIdx % accentPalette.length];
+
+  if (compactMobile) {
+    return (
+      <div className="relative w-[1080px] h-[608px] bg-[#070a10] text-zinc-100 overflow-clip select-none flex flex-col justify-between p-10 border-2 border-zinc-800">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-45"
+          style={{
+            background: `radial-gradient(circle at 26% 45%, ${activeAccent}35, transparent 60%)`,
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between font-mono text-xl tracking-widest uppercase border-b border-zinc-800 pb-4">
+          <span style={{ color: activeAccent }}>02 // HERO PROFILE</span>
+          <span className="text-emerald-300">ACTIVE @ CAPGEMINI</span>
+        </div>
+        <div className="relative z-10 grid grid-cols-12 gap-10 items-center my-auto">
+          <div className="col-span-4 flex flex-col items-center">
+            <div className="w-60 h-60 border-2 border-zinc-600 bg-zinc-950 overflow-hidden shadow-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/zaid-portrait.webp"
+                alt="Zaid Azeemulla"
+                className="w-full h-full object-cover object-[16%_8%]"
+              />
+            </div>
+          </div>
+          <div className="col-span-8 space-y-4">
+            <span className="font-mono text-xl tracking-[0.2em] text-sky-400 uppercase block">
+              SOFTWARE ENGINEER // AI SYSTEMS
+            </span>
+            <h2 className="font-display text-6xl font-extrabold tracking-tight text-white leading-[0.98]">
+              {SITE_CONFIG.fullName}
+            </h2>
+            <div
+              className="mt-4 pt-4 border-t border-zinc-800/90 space-y-2"
+              style={{ borderColor: `${activeAccent}66` }}
+            >
+              <span className="font-mono text-lg uppercase tracking-wider" style={{ color: activeAccent }}>
+                {`${activeExp.period} // ${activeExp.organization}`}
+              </span>
+              <div className="font-display text-3xl font-bold text-zinc-100">
+                {activeExp.role}
+              </div>
+              <div className="font-mono text-xl text-amber-400 uppercase">
+                {activeExp.impactMetric}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="relative z-10 flex items-center justify-between font-mono text-lg text-zinc-400 uppercase border-t border-zinc-800 pt-4">
+          <span>IEEE ICONAT 2026</span>
+          <span>{`0${activeExpIdx + 1} / 0${EXPERIENCE.length}`}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-[1080px] h-[608px] bg-[#070a10] text-zinc-100 overflow-clip select-none flex flex-col justify-between p-8 border border-zinc-800/80">

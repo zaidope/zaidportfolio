@@ -21,6 +21,7 @@ import {
   setPendingArrival,
 } from "./studioTransition";
 import StudioHUD from "./StudioHUD";
+import { MobileScreenOverrides } from "./StudioScreens";
 import MobileStudioExperience from "./MobileStudioExperience";
 
 const StudioScene = dynamic(() => import("./StudioScene"), {
@@ -55,12 +56,26 @@ export default function StudioExperience() {
     monitorStep: 0,
     ultrawideStep: 0,
   });
+  const [mobileOverrides, setMobileOverrides] = useState<MobileScreenOverrides>({
+    expIdx: null,
+    projectIdx: null,
+    monitorMode: null,
+    monitorIdx: null,
+    timelineIdx: null,
+  });
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isLowTier, setIsLowTier] = useState(false);
   const [webglSupported, setWebglSupported] = useState(true);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
     null
+  );
+
+  const updateMobileOverrides = useCallback(
+    (patch: Partial<MobileScreenOverrides>) => {
+      setMobileOverrides((prev) => ({ ...prev, ...patch }));
+    },
+    []
   );
 
   const triggerClassicTransition = useCallback(() => {
@@ -132,7 +147,44 @@ export default function StudioExperience() {
   }, [router]);
 
   useEffect(() => {
-    if (!sessionChecked || isMobile || !webglSupported) return;
+    if (!sessionChecked || !webglSupported) return;
+
+    const initialTargetScroll =
+      initialStationIdx === 4 ? STUDIO_STATIONS[4].scrollCenter : 0;
+
+    const handleScrollValue = (pRaw: number) => {
+      const p = Math.max(0, Math.min(1, pRaw || 0));
+      scrollProgressRef.current = p;
+      setScrollProgress(p);
+      if (
+        p >= STATION_SCROLL_RANGES.classicPortalTrigger &&
+        !navTriggeredRef.current
+      ) {
+        triggerClassicTransition();
+      }
+    };
+
+    // On touch phones, use native momentum scroll (smooth 60/120Hz iOS/Android feel)
+    if (isMobile) {
+      const maxInit = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      window.scrollTo({ top: initialTargetScroll * maxInit, behavior: "auto" });
+      scrollProgressRef.current = initialTargetScroll;
+
+      const onNativeScroll = () => {
+        const max = Math.max(
+          1,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        handleScrollValue(window.scrollY / max);
+      };
+      window.addEventListener("scroll", onNativeScroll, { passive: true });
+      return () => {
+        window.removeEventListener("scroll", onNativeScroll);
+      };
+    }
 
     const lenis = new Lenis({
       duration: reducedMotion ? 0.1 : 1.05,
@@ -141,9 +193,6 @@ export default function StudioExperience() {
     });
     lenisRef.current = lenis;
 
-    // Position scroll cleanly on mount (top for Wide Shot, or station 05 if scrolled back up from /classic)
-    const initialTargetScroll =
-      initialStationIdx === 4 ? STUDIO_STATIONS[4].scrollCenter : 0;
     const maxScrollInit = Math.max(
       1,
       document.documentElement.scrollHeight - window.innerHeight
@@ -155,17 +204,7 @@ export default function StudioExperience() {
     scrollProgressRef.current = initialTargetScroll;
 
     lenis.on("scroll", ({ progress }: { progress: number }) => {
-      const p = Math.max(0, Math.min(1, progress || 0));
-      scrollProgressRef.current = p;
-      setScrollProgress(p);
-
-      // Scrolling past the final Ultrawide portal smoothly transitions into Classic View
-      if (
-        p >= STATION_SCROLL_RANGES.classicPortalTrigger &&
-        !navTriggeredRef.current
-      ) {
-        triggerClassicTransition();
-      }
+      handleScrollValue(progress);
     });
 
     let animId = 0;
@@ -200,6 +239,15 @@ export default function StudioExperience() {
     markStudioIntroSeen();
     setIntroDone(true);
 
+    // Clear manual mobile thumb overrides when jumping stations so screen matches destination
+    setMobileOverrides({
+      expIdx: null,
+      projectIdx: null,
+      monitorMode: null,
+      monitorIdx: null,
+      timelineIdx: null,
+    });
+
     jumpNonceRef.current += 1;
     directJumpRef.current = {
       stationIdx,
@@ -223,7 +271,8 @@ export default function StudioExperience() {
     }
   }, []);
 
-  if (isMobile || !webglSupported) {
+  // Only fall back to 2D if WebGL is genuinely unavailable on the device
+  if (!webglSupported) {
     return (
       <>
         <MobileStudioExperience
@@ -245,7 +294,7 @@ export default function StudioExperience() {
 
   return (
     <div className="relative bg-[#06070a] text-zinc-100">
-      <CustomCursor />
+      {!isMobile && <CustomCursor />}
 
       {sessionChecked && (
         <StudioScene
@@ -255,7 +304,9 @@ export default function StudioExperience() {
           introDone={introDone}
           reducedMotion={reducedMotion}
           isLowTier={isLowTier}
+          isMobile={isMobile}
           chapters={chapters}
+          mobileOverrides={mobileOverrides}
           onIntroComplete={handleIntroComplete}
           onChaptersChange={setChapters}
           onOpenProject={setSelectedProject}
@@ -276,19 +327,23 @@ export default function StudioExperience() {
 
       <StudioHUD
         introDone={introDone}
+        isMobile={isMobile}
         chapters={chapters}
+        mobileOverrides={mobileOverrides}
         scrollProgress={scrollProgress}
         transitioningToClassic={transitioningToClassic}
         arrivingFromClassic={arrivingFromClassic}
         onSkipIntro={handleIntroComplete}
         onJumpToStation={handleJumpToStation}
         onNavigateClassic={triggerClassicTransition}
+        onUpdateMobileOverrides={updateMobileOverrides}
+        onOpenProject={setSelectedProject}
       />
 
       {/* Scroll track covering intro handoff -> 5 studio stations -> Classic View portal */}
       <div
         aria-hidden="true"
-        className="relative z-0 h-[900vh] pointer-events-none"
+        className="relative z-0 h-[640vh] md:h-[900vh] pointer-events-none"
       />
 
       <ProjectModal

@@ -264,20 +264,33 @@ interface CameraWaypoint {
 const WIDE_SHOT_POS = new THREE.Vector3(0.25, 2.34, 5.75);
 const WIDE_SHOT_TARGET = new THREE.Vector3(-0.35, 1.46, -1.45);
 
+// Portrait mobile (390x844, aspect ~0.46) framing — wider vertical FOV + clean distances
+const MOBILE_WIDE_SHOT_POS = new THREE.Vector3(0.0, 2.38, 6.2);
+const MOBILE_WIDE_SHOT_TARGET = new THREE.Vector3(-0.15, 1.32, -1.5);
+
 const tvFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.television, 2.52, 0.02, 0);
 const tvFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.television, 2.38, 0.02, 0);
+const mTvFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.television, 4.35, -0.02, -0.36);
+const mTvFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.television, 4.15, -0.02, -0.36);
 
 const projectorFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.projector, 3.74, -0.02, 0);
 const projectorFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.projector, 3.52, -0.01, 0);
+const mProjectorFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.projector, 6.55, -0.05, -0.58);
+const mProjectorFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.projector, 6.25, -0.05, -0.58);
 
 const monitorFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.monitor, 0.96, 0.01, 0);
 const monitorFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.monitor, 0.91, 0.01, 0);
+const mMonitorFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.monitor, 1.96, -0.01, -0.17);
+const mMonitorFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.monitor, 1.88, -0.01, -0.17);
 const monitorPullAwayLocal = deskLocalToWorld([-0.1, 1.48, 1.28], 0);
 const monitorPullAwayTargetLocal = deskLocalToWorld([0.12, 1.08, -0.15], 0);
 
 const ultrawideFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.ultrawide, 1.41, 0.03, -0.01);
 const ultrawideFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.ultrawide, 1.33, 0.03, -0.01);
+const mUltrawideFocusStart = computeScreenFocusPose(SCREEN_PLACEMENTS.ultrawide, 2.75, 0.0, -0.2);
+const mUltrawideFocusEnd = computeScreenFocusPose(SCREEN_PLACEMENTS.ultrawide, 2.58, 0.0, -0.2);
 const ultrawidePortalDive = computeScreenFocusPose(SCREEN_PLACEMENTS.ultrawide, 0.58, 0.02, -0.01);
+const mUltrawidePortalDive = computeScreenFocusPose(SCREEN_PLACEMENTS.ultrawide, 0.95, 0.0, 0);
 
 // Grand Intro Drop-In + Promenade Swoop + Gate Reveal curve (p in [0..1])
 const INTRO_WAYPOINTS: CameraWaypoint[] = [
@@ -486,13 +499,135 @@ function evaluateWaypointList(
   return THREE.MathUtils.lerp(w1.fov, w2.fov, smoothstep01(rawT));
 }
 
+const MOBILE_INTRO_WAYPOINTS: CameraWaypoint[] = [
+  {
+    scroll: 0.0,
+    position: new THREE.Vector3(-2.4, 11.4, 26.8),
+    target: new THREE.Vector3(0.0, 2.5, 6.45),
+    fov: 66,
+  },
+  {
+    scroll: 0.28,
+    position: new THREE.Vector3(0.25, 2.95, 14.8),
+    target: new THREE.Vector3(0.0, 1.9, 5.6),
+    fov: 64,
+  },
+  {
+    scroll: 0.56,
+    position: new THREE.Vector3(0.04, 2.15, 10.1),
+    target: new THREE.Vector3(0.0, 1.65, 1.2),
+    fov: 62,
+  },
+  {
+    scroll: 0.8,
+    position: new THREE.Vector3(0.05, 2.25, 7.65),
+    target: new THREE.Vector3(-0.1, 1.48, -0.8),
+    fov: 64,
+  },
+  {
+    scroll: 1.0,
+    position: MOBILE_WIDE_SHOT_POS.clone(),
+    target: MOBILE_WIDE_SHOT_TARGET.clone(),
+    fov: 68,
+  },
+];
+
+const MOBILE_CAMERA_WAYPOINTS: CameraWaypoint[] = [
+  {
+    scroll: 0.0,
+    position: MOBILE_WIDE_SHOT_POS.clone(),
+    target: MOBILE_WIDE_SHOT_TARGET.clone(),
+    fov: 68,
+  },
+  {
+    scroll: 0.06,
+    position: new THREE.Vector3(-0.15, 2.26, 4.15),
+    target: new THREE.Vector3(-0.4, 1.9, -4.0),
+    fov: 64,
+  },
+  {
+    scroll: 0.115,
+    position: mProjectorFocusStart.position.clone(),
+    target: mProjectorFocusStart.target.clone(),
+    fov: 62,
+  },
+  {
+    scroll: 0.285,
+    position: mProjectorFocusEnd.position.clone(),
+    target: mProjectorFocusEnd.target.clone(),
+    fov: 61,
+  },
+  {
+    scroll: 0.325,
+    position: new THREE.Vector3(-0.95, 1.95, 2.65),
+    target: new THREE.Vector3(-2.65, 1.45, -2.1),
+    fov: 62,
+  },
+  {
+    scroll: 0.36,
+    position: mTvFocusStart.position.clone(),
+    target: mTvFocusStart.target.clone(),
+    fov: 60,
+  },
+  {
+    scroll: 0.61,
+    position: mTvFocusEnd.position.clone(),
+    target: mTvFocusEnd.target.clone(),
+    fov: 59,
+  },
+  {
+    scroll: 0.65,
+    position: new THREE.Vector3(0.35, 1.95, 2.8),
+    target: new THREE.Vector3(0.95, 1.32, -0.8),
+    fov: 61,
+  },
+  {
+    scroll: 0.685,
+    position: mMonitorFocusStart.position.clone(),
+    target: mMonitorFocusStart.target.clone(),
+    fov: 58,
+  },
+  {
+    scroll: 0.81,
+    position: mMonitorFocusEnd.position.clone(),
+    target: mMonitorFocusEnd.target.clone(),
+    fov: 57,
+  },
+  {
+    scroll: 0.835,
+    position: new THREE.Vector3(...deskLocalToWorld([-0.15, 1.42, 2.25]).position),
+    target: new THREE.Vector3(...deskLocalToWorld([0.1, 1.05, -0.2]).position),
+    fov: 60,
+  },
+  {
+    scroll: 0.86,
+    position: mUltrawideFocusStart.position.clone(),
+    target: mUltrawideFocusStart.target.clone(),
+    fov: 60,
+  },
+  {
+    scroll: 0.955,
+    position: mUltrawideFocusEnd.position.clone(),
+    target: mUltrawideFocusEnd.target.clone(),
+    fov: 59,
+  },
+  {
+    scroll: 1.0,
+    position: mUltrawidePortalDive.position.clone(),
+    target: mUltrawidePortalDive.target.clone(),
+    fov: 48,
+  },
+];
+
 export function evaluateIntroAnimation(
   introProgress: number,
   outPos: THREE.Vector3,
-  outTarget: THREE.Vector3
+  outTarget: THREE.Vector3,
+  isPortrait = false
 ): { fov: number; gateOpenAmount: number } {
   const p = Math.max(0, Math.min(1, introProgress));
-  const fov = evaluateWaypointList(INTRO_WAYPOINTS, p, outPos, outTarget, false);
+  const list = isPortrait ? MOBILE_INTRO_WAYPOINTS : INTRO_WAYPOINTS;
+  const fov = evaluateWaypointList(list, p, outPos, outTarget, false);
 
   // Twin studio gate doors part smoothly across 0.44 -> 0.80
   const gateOpenAmount = smoothstep01((p - 0.44) / (0.8 - 0.44));
@@ -502,7 +637,8 @@ export function evaluateIntroAnimation(
 export function evaluateStudioCamera(
   scroll: number,
   outPos: THREE.Vector3,
-  outTarget: THREE.Vector3
+  outTarget: THREE.Vector3,
+  isPortrait = false
 ): { fov: number; chapters: StudioScrollChapters } {
   const s = Math.max(0, Math.min(1, scroll));
 
@@ -512,7 +648,8 @@ export function evaluateStudioCamera(
     (s >= 0.685 && s <= 0.81) ||
     (s >= 0.86 && s <= 0.955);
 
-  const fov = evaluateWaypointList(CAMERA_WAYPOINTS, s, outPos, outTarget, isDwellZone);
+  const list = isPortrait ? MOBILE_CAMERA_WAYPOINTS : CAMERA_WAYPOINTS;
+  const fov = evaluateWaypointList(list, s, outPos, outTarget, isDwellZone);
   const chapters = getStudioScrollChapters(s);
 
   return { fov, chapters };
@@ -521,16 +658,21 @@ export function evaluateStudioCamera(
 export function evaluateStationLandingPose(
   stationIdx: number,
   outPos: THREE.Vector3,
-  outTarget: THREE.Vector3
+  outTarget: THREE.Vector3,
+  isPortrait = false
 ): { fov: number; scroll: number; chapters: StudioScrollChapters } {
   const idx = Math.max(0, Math.min(STUDIO_STATIONS.length - 1, stationIdx));
   const scroll = STUDIO_STATIONS[idx].scrollCenter;
   if (idx === 0) {
-    outPos.copy(WIDE_SHOT_POS);
-    outTarget.copy(WIDE_SHOT_TARGET);
-    return { fov: 44, scroll, chapters: getStudioScrollChapters(0) };
+    outPos.copy(isPortrait ? MOBILE_WIDE_SHOT_POS : WIDE_SHOT_POS);
+    outTarget.copy(isPortrait ? MOBILE_WIDE_SHOT_TARGET : WIDE_SHOT_TARGET);
+    return {
+      fov: isPortrait ? 68 : 44,
+      scroll,
+      chapters: getStudioScrollChapters(0),
+    };
   }
-  const { fov } = evaluateStudioCamera(scroll, outPos, outTarget);
+  const { fov } = evaluateStudioCamera(scroll, outPos, outTarget, isPortrait);
   return {
     fov,
     scroll,

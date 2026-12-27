@@ -8,6 +8,9 @@ import { ARCHITECTURE_NODES, SKILL_GROUPS } from "@/data/portfolio";
 interface StandardMonitorContentProps {
   scrollStep: number;
   reducedMotion?: boolean;
+  compactMobile?: boolean;
+  externalMode?: "architecture" | "skills" | null;
+  externalIdx?: number | null;
 }
 
 interface MonitorChapterPreset {
@@ -27,6 +30,9 @@ const SCROLL_CHAPTERS: MonitorChapterPreset[] = [
 export default function StandardMonitorContent({
   scrollStep,
   reducedMotion = false,
+  compactMobile = false,
+  externalMode = null,
+  externalIdx = null,
 }: StandardMonitorContentProps) {
   const clampedStep = Math.max(0, Math.min(SCROLL_CHAPTERS.length - 1, scrollStep));
   const preset = SCROLL_CHAPTERS[clampedStep];
@@ -36,12 +42,57 @@ export default function StandardMonitorContent({
     state: MonitorChapterPreset;
   } | null>(null);
 
-  const current =
+  const baseCurrent =
     override && override.forScrollStep === clampedStep ? override.state : preset;
+  const current: MonitorChapterPreset =
+    externalMode !== null
+      ? {
+          mode: externalMode,
+          nodeIdx: externalMode === "architecture" && externalIdx !== null ? externalIdx : baseCurrent.nodeIdx,
+          groupIdx: externalMode === "skills" && externalIdx !== null ? externalIdx : baseCurrent.groupIdx,
+          skillIdx: 0,
+        }
+      : baseCurrent;
 
   const activeNode = ARCHITECTURE_NODES[current.nodeIdx] ?? ARCHITECTURE_NODES[0];
   const activeGroup = SKILL_GROUPS[current.groupIdx] ?? SKILL_GROUPS[0];
   const activeSkill = activeGroup.items[current.skillIdx] ?? activeGroup.items[0];
+
+  if (compactMobile) {
+    const isArch = current.mode === "architecture";
+    return (
+      <div className="relative w-[720px] h-[450px] bg-[#06080d] text-zinc-100 overflow-clip select-none flex flex-col justify-between p-8 border-2 border-zinc-800">
+        <div className="flex items-center justify-between font-mono text-lg tracking-widest uppercase border-b border-zinc-800 pb-3">
+          <span className="text-amber-400">
+            {isArch ? "04 // AI ARCHITECTURE" : "04 // TECHNICAL DEPTH"}
+          </span>
+        </div>
+        <div className="my-auto space-y-4">
+          <span className="font-mono text-lg text-sky-400 uppercase block">
+            {isArch ? activeNode.pipelineRole : activeGroup.code}
+          </span>
+          <h2 className="font-display text-5xl font-extrabold text-white leading-tight">
+            {isArch ? activeNode.label : activeGroup.category}
+          </h2>
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            {(isArch ? activeNode.technologies : activeGroup.items.map((x) => x.name))
+              .slice(0, 4)
+              .map((tag) => (
+                <span
+                  key={tag}
+                  className="px-3.5 py-1.5 bg-zinc-900 border border-zinc-700 font-mono text-lg text-zinc-100"
+                >
+                  {tag}
+                </span>
+              ))}
+          </div>
+        </div>
+        <div className="font-mono text-base text-zinc-400 uppercase border-t border-zinc-800 pt-3">
+          32&quot; REFERENCE DISPLAY
+        </div>
+      </div>
+    );
+  }
 
   const updateManual = (patch: Partial<MonitorChapterPreset>) => {
     setOverride({
