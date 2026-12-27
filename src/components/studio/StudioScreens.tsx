@@ -198,13 +198,6 @@ export default function StudioScreens({
           <planeGeometry args={[television.width * 0.48, television.height * 0.88]} />
           <meshBasicMaterial color="#d946ef" transparent opacity={0.5} />
         </mesh>
-        <pointLight
-          position={[0, 0, -0.24]}
-          intensity={3.0}
-          distance={4.2}
-          decay={2}
-          color="#38bdf8"
-        />
 
         <Html
           transform
@@ -273,18 +266,10 @@ export default function StudioScreens({
             map={textures.projectionFabricMap}
             color="#111520"
             emissive="#1a2234"
-            emissiveIntensity={0.24}
+            emissiveIntensity={0.28}
             roughness={0.88}
           />
         </mesh>
-
-        <pointLight
-          position={[0, 0, 0.65]}
-          intensity={2.4}
-          distance={5.8}
-          decay={2}
-          color="#7dd3fc"
-        />
 
         <Html
           transform
@@ -492,13 +477,6 @@ export default function StudioScreens({
             <boxGeometry args={[0.48, 0.005, 0.01]} />
             <meshBasicMaterial color="#fde68a" />
           </mesh>
-          <pointLight
-            position={[0, -0.08, 0.14]}
-            intensity={1.7}
-            distance={2.0}
-            decay={2}
-            color="#fed7aa"
-          />
         </group>
 
         {/* Glossy OLED screen surface */}

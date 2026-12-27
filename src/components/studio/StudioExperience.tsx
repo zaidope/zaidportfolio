@@ -14,14 +14,14 @@ import {
   StudioScrollChapters,
   getStudioScrollChapters,
 } from "./studioConfig";
+import {
+  consumePendingArrival,
+  hasSeenStudioIntro,
+  markStudioIntroSeen,
+  setPendingArrival,
+} from "./studioTransition";
 import StudioHUD from "./StudioHUD";
-
-const PortfolioExperience = dynamic(
-  () => import("@/components/sections/PortfolioExperience"),
-  { ssr: false }
-);
-
-const INTRO_SEEN_KEY = "zaid_studio_intro_seen";
+import MobileStudioExperience from "./MobileStudioExperience";
 
 const StudioScene = dynamic(() => import("./StudioScene"), {
   ssr: false,
@@ -40,11 +40,14 @@ export default function StudioExperience() {
   const navTriggeredRef = useRef(false);
   const directJumpRef = useRef<DirectJumpRequest | null>(null);
   const jumpNonceRef = useRef(0);
+  const portalTimerRef = useRef<number | null>(null);
 
   const [sessionChecked, setSessionChecked] = useState(false);
+  const [initialStationIdx, setInitialStationIdx] = useState(0);
   const [introDone, setIntroDone] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [transitioningToClassic, setTransitioningToClassic] = useState(false);
+  const [arrivingFromClassic, setArrivingFromClassic] = useState(false);
   const [chapters, setChapters] = useState<StudioScrollChapters>({
     stationIdx: 0,
     tvStep: 0,
@@ -60,29 +63,53 @@ export default function StudioExperience() {
     null
   );
 
+  const triggerClassicTransition = useCallback(() => {
+    if (navTriggeredRef.current) return;
+    navTriggeredRef.current = true;
+    markStudioIntroSeen();
+    setPendingArrival("to-classic");
+    setTransitioningToClassic(true);
+    portalTimerRef.current = window.setTimeout(() => {
+      router.push("/classic");
+    }, 420);
+  }, [router]);
+
   useEffect(() => {
+    router.prefetch("/classic");
+
     const checkViewportAndCaps = () => {
       setIsMobile(window.innerWidth < 768);
     };
 
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let alreadySeen = false;
-    try {
-      alreadySeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
-    } catch {
-      alreadySeen = false;
-    }
+    const arrival = consumePendingArrival();
+    const alreadySeen = hasSeenStudioIntro();
+    const startAtEnd = arrival === "to-studio-end";
+    const startWideSkipIntro = arrival === "to-studio-wide" || alreadySeen;
+    const startStation = startAtEnd ? 4 : 0;
+    const startScroll = startAtEnd ? STUDIO_STATIONS[4].scrollCenter : 0;
 
-    window.scrollTo(0, 0);
-    scrollProgressRef.current = 0;
+    let arriveTimer: number | null = null;
 
     const raf = requestAnimationFrame(() => {
       checkViewportAndCaps();
       setReducedMotion(mq.matches);
-      if (mq.matches || alreadySeen) {
+      setInitialStationIdx(startStation);
+      scrollProgressRef.current = startScroll;
+      setScrollProgress(startScroll);
+      setChapters(getStudioScrollChapters(startScroll));
+
+      if (mq.matches || startAtEnd || startWideSkipIntro) {
         setIntroDone(true);
       }
+      if (arrival === "to-studio-end" || arrival === "to-studio-wide") {
+        setArrivingFromClassic(true);
+        arriveTimer = window.setTimeout(() => {
+          setArrivingFromClassic(false);
+        }, 90);
+      }
       setSessionChecked(true);
+
       const cores = navigator.hardwareConcurrency ?? 8;
       setIsLowTier(cores <= 4 || mq.matches);
 
@@ -98,21 +125,34 @@ export default function StudioExperience() {
     window.addEventListener("resize", checkViewportAndCaps);
     return () => {
       cancelAnimationFrame(raf);
+      if (arriveTimer !== null) window.clearTimeout(arriveTimer);
+      if (portalTimerRef.current !== null) window.clearTimeout(portalTimerRef.current);
       window.removeEventListener("resize", checkViewportAndCaps);
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
-    if (isMobile || !webglSupported) return;
-
-    let portalTimer: number | null = null;
+    if (!sessionChecked || isMobile || !webglSupported) return;
 
     const lenis = new Lenis({
-      duration: reducedMotion ? 0.1 : 1.15,
+      duration: reducedMotion ? 0.1 : 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: !reducedMotion,
     });
     lenisRef.current = lenis;
+
+    // Position scroll cleanly on mount (top for Wide Shot, or station 05 if scrolled back up from /classic)
+    const initialTargetScroll =
+      initialStationIdx === 4 ? STUDIO_STATIONS[4].scrollCenter : 0;
+    const maxScrollInit = Math.max(
+      1,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    lenis.scrollTo(initialTargetScroll * maxScrollInit, {
+      immediate: true,
+      force: true,
+    });
+    scrollProgressRef.current = initialTargetScroll;
 
     lenis.on("scroll", ({ progress }: { progress: number }) => {
       const p = Math.max(0, Math.min(1, progress || 0));
@@ -124,11 +164,7 @@ export default function StudioExperience() {
         p >= STATION_SCROLL_RANGES.classicPortalTrigger &&
         !navTriggeredRef.current
       ) {
-        navTriggeredRef.current = true;
-        setTransitioningToClassic(true);
-        portalTimer = window.setTimeout(() => {
-          router.push("/classic");
-        }, 320);
+        triggerClassicTransition();
       }
     });
 
@@ -140,60 +176,71 @@ export default function StudioExperience() {
     animId = requestAnimationFrame(tick);
 
     return () => {
-      if (portalTimer !== null) window.clearTimeout(portalTimer);
       cancelAnimationFrame(animId);
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [isMobile, webglSupported, reducedMotion, router]);
+  }, [
+    sessionChecked,
+    isMobile,
+    webglSupported,
+    reducedMotion,
+    initialStationIdx,
+    triggerClassicTransition,
+  ]);
 
-  const markIntroSeen = useCallback(() => {
-    try {
-      window.sessionStorage.setItem(INTRO_SEEN_KEY, "1");
-    } catch {
-      // Ignore storage access restrictions
+  const handleIntroComplete = useCallback(() => {
+    markStudioIntroSeen();
+    setIntroDone(true);
+  }, []);
+
+  const handleJumpToStation = useCallback((stationIdx: number) => {
+    const st = STUDIO_STATIONS[stationIdx];
+    if (!st) return;
+    markStudioIntroSeen();
+    setIntroDone(true);
+
+    jumpNonceRef.current += 1;
+    directJumpRef.current = {
+      stationIdx,
+      nonce: jumpNonceRef.current,
+    };
+
+    const targetScroll = st.scrollCenter;
+    scrollProgressRef.current = targetScroll;
+    setScrollProgress(targetScroll);
+    setChapters(getStudioScrollChapters(targetScroll));
+
+    const maxScroll = Math.max(
+      1,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const targetY = targetScroll * maxScroll;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(targetY, { immediate: true, force: true });
+    } else {
+      window.scrollTo({ top: targetY, behavior: "auto" });
     }
   }, []);
 
-  const handleIntroComplete = useCallback(() => {
-    markIntroSeen();
-    setIntroDone(true);
-  }, [markIntroSeen]);
-
-  const handleJumpToStation = useCallback(
-    (stationIdx: number) => {
-      const st = STUDIO_STATIONS[stationIdx];
-      if (!st) return;
-      markIntroSeen();
-      setIntroDone(true);
-
-      jumpNonceRef.current += 1;
-      directJumpRef.current = {
-        stationIdx,
-        nonce: jumpNonceRef.current,
-      };
-
-      const targetScroll = st.scrollCenter;
-      scrollProgressRef.current = targetScroll;
-      setScrollProgress(targetScroll);
-      setChapters(getStudioScrollChapters(targetScroll));
-
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      const targetY = targetScroll * maxScroll;
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(targetY, { immediate: true, force: true });
-      } else {
-        window.scrollTo({ top: targetY, behavior: "auto" });
-      }
-    },
-    [markIntroSeen]
-  );
-
   if (isMobile || !webglSupported) {
-    return <PortfolioExperience />;
+    return (
+      <>
+        <MobileStudioExperience
+          initialIntroDone={introDone || !sessionChecked}
+          arrivingFromClassic={arrivingFromClassic}
+          transitioningToClassic={transitioningToClassic}
+          startAtEnd={initialStationIdx === 4}
+          onIntroComplete={handleIntroComplete}
+          onNavigateClassic={triggerClassicTransition}
+          onSelectProject={setSelectedProject}
+        />
+        <ProjectModal
+          project={selectedProject}
+          onClose={() => setSelectedProject(null)}
+        />
+      </>
+    );
   }
 
   return (
@@ -204,6 +251,7 @@ export default function StudioExperience() {
         <StudioScene
           scrollProgressRef={scrollProgressRef}
           directJumpRef={directJumpRef}
+          initialStationIdx={initialStationIdx}
           introDone={introDone}
           reducedMotion={reducedMotion}
           isLowTier={isLowTier}
@@ -212,7 +260,17 @@ export default function StudioExperience() {
           onChaptersChange={setChapters}
           onOpenProject={setSelectedProject}
           onJumpToStation={handleJumpToStation}
-          fallback={<PortfolioExperience />}
+          fallback={
+            <MobileStudioExperience
+              initialIntroDone={true}
+              arrivingFromClassic={false}
+              transitioningToClassic={transitioningToClassic}
+              startAtEnd={false}
+              onIntroComplete={handleIntroComplete}
+              onNavigateClassic={triggerClassicTransition}
+              onSelectProject={setSelectedProject}
+            />
+          }
         />
       )}
 
@@ -221,8 +279,10 @@ export default function StudioExperience() {
         chapters={chapters}
         scrollProgress={scrollProgress}
         transitioningToClassic={transitioningToClassic}
+        arrivingFromClassic={arrivingFromClassic}
         onSkipIntro={handleIntroComplete}
         onJumpToStation={handleJumpToStation}
+        onNavigateClassic={triggerClassicTransition}
       />
 
       {/* Scroll track covering intro handoff -> 5 studio stations -> Classic View portal */}

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import {
   DirectJumpRequest,
   INTRO_DURATION_SEC,
+  STUDIO_STATIONS,
   evaluateIntroAnimation,
   evaluateStationLandingPose,
   evaluateStudioCamera,
@@ -15,6 +16,7 @@ import {
 interface StudioCameraRigProps {
   scrollProgressRef: React.MutableRefObject<number>;
   directJumpRef: React.MutableRefObject<DirectJumpRequest | null>;
+  initialStationIdx: number;
   introDone: boolean;
   reducedMotion: boolean;
   gateOpenRef: React.MutableRefObject<number>;
@@ -25,16 +27,18 @@ interface StudioCameraRigProps {
 export default function StudioCameraRig({
   scrollProgressRef,
   directJumpRef,
+  initialStationIdx,
   introDone,
   reducedMotion,
   gateOpenRef,
   onIntroComplete,
   onChaptersChange,
 }: StudioCameraRigProps) {
+  const initialScroll = STUDIO_STATIONS[initialStationIdx]?.scrollCenter ?? 0;
   const introElapsedRef = useRef(0);
   const introWarmedRef = useRef(false);
-  const introFinishedRef = useRef(false);
-  const smoothedScrollRef = useRef(0);
+  const introFinishedRef = useRef(introDone);
+  const smoothedScrollRef = useRef(initialScroll);
   const lastChapterKeyRef = useRef("");
   const lastJumpNonceRef = useRef(0);
 

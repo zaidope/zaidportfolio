@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Monitor, FastForward } from "lucide-react";
 import { EXPERIENCE, PROJECTS, TIMELINE_ENTRIES } from "@/data/portfolio";
+import PortalTransitionCurtain from "@/components/ui/PortalTransitionCurtain";
 import {
   STATION_SCROLL_RANGES,
   STUDIO_STATIONS,
@@ -15,8 +15,10 @@ interface StudioHUDProps {
   chapters: StudioScrollChapters;
   scrollProgress: number;
   transitioningToClassic: boolean;
+  arrivingFromClassic: boolean;
   onSkipIntro: () => void;
   onJumpToStation: (stationIdx: number) => void;
+  onNavigateClassic: () => void;
 }
 
 export default function StudioHUD({
@@ -24,8 +26,10 @@ export default function StudioHUD({
   chapters,
   scrollProgress,
   transitioningToClassic,
+  arrivingFromClassic,
   onSkipIntro,
   onJumpToStation,
+  onNavigateClassic,
 }: StudioHUDProps) {
   const activeStationIdx = chapters.stationIdx;
   const station = STUDIO_STATIONS[activeStationIdx] ?? STUDIO_STATIONS[0];
@@ -58,7 +62,7 @@ export default function StudioHUD({
           <button
             type="button"
             onClick={onSkipIntro}
-            className="inline-flex items-center gap-2 px-3.5 py-2 border border-zinc-700 hover:border-sky-400 bg-black/80 backdrop-blur-md font-mono text-[10px] tracking-widest uppercase text-zinc-200 hover:text-white cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-zinc-700 hover:border-sky-400 bg-[#06070ae0] backdrop-blur-sm font-mono text-[10px] tracking-widest uppercase text-zinc-200 hover:text-white cursor-pointer transition-colors"
           >
             <span>SKIP INTRO</span>
             <FastForward className="w-3.5 h-3.5 text-sky-400" />
@@ -74,7 +78,7 @@ export default function StudioHUD({
             : "opacity-0 -translate-y-3 invisible"
         }`}
       >
-        <div className="pointer-events-auto flex items-center gap-3 px-3.5 py-2 border border-zinc-800/90 bg-black/75 backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-3 px-3.5 py-2 border border-zinc-800/90 bg-[#06070ad9] backdrop-blur-sm">
           <span
             className="w-2 h-2 rounded-full animate-pulse"
             style={{ backgroundColor: station.accent }}
@@ -86,14 +90,15 @@ export default function StudioHUD({
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
-          <Link
-            href="/classic"
-            className="inline-flex items-center gap-2 px-3.5 py-2 border border-zinc-800 hover:border-zinc-500 bg-black/75 backdrop-blur-md font-mono text-[10px] tracking-widest uppercase text-zinc-300 hover:text-white transition-colors"
+          <button
+            type="button"
+            onClick={onNavigateClassic}
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-zinc-800 hover:border-zinc-500 bg-[#06070ad9] backdrop-blur-sm font-mono text-[10px] tracking-widest uppercase text-zinc-300 hover:text-white transition-colors cursor-pointer"
           >
             <Monitor className="w-3.5 h-3.5 text-sky-400" />
             <span>CLASSIC VIEW</span>
             <ArrowUpRight className="w-3 h-3" />
-          </Link>
+          </button>
         </div>
       </header>
 
@@ -117,7 +122,7 @@ export default function StudioHUD({
       {/* Scroll-End Portal Banner into Classic View */}
       {inClassicPortal && (
         <div className="fixed inset-x-0 top-20 z-40 flex justify-center px-4 pointer-events-none">
-          <div className="border border-emerald-500/60 bg-black/85 backdrop-blur-md px-5 py-3 flex items-center gap-4 shadow-2xl">
+          <div className="border border-emerald-500/60 bg-[#06070aeb] px-5 py-3 flex items-center gap-4 shadow-2xl">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
             <div className="space-y-1">
               <div className="font-mono text-[10px] tracking-widest text-emerald-300 uppercase">
@@ -134,18 +139,16 @@ export default function StudioHUD({
         </div>
       )}
 
-      {/* Smooth Cinema Fade-to-Obsidian Overlay on Portal Navigation */}
-      <div
-        aria-hidden="true"
-        className={`fixed inset-0 z-[95] bg-[#040406] pointer-events-none transition-opacity duration-300 ${
-          transitioningToClassic ? "opacity-100" : "opacity-0"
-        }`}
+      {/* Smooth Iris Glow Portal Curtain (leaving -> Classic or arriving <- Classic) */}
+      <PortalTransitionCurtain
+        active={transitioningToClassic || arrivingFromClassic}
+        tone={transitioningToClassic ? "to-classic" : "to-studio"}
       />
 
       {/* Bottom Camera Station Selector Rail */}
       <nav
         aria-label="Studio Camera Stations"
-        className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-24px)] max-w-3xl border border-zinc-800/90 bg-black/80 backdrop-blur-md px-3 py-2.5 transition-all duration-500 ${
+        className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-24px)] max-w-3xl border border-zinc-800/90 bg-[#06070ae0] backdrop-blur-sm px-3 py-2.5 transition-all duration-500 ${
           introDone
             ? "opacity-100 translate-y-0 pointer-events-auto visible"
             : "opacity-0 translate-y-4 pointer-events-none invisible"

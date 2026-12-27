@@ -53,10 +53,48 @@ const particleFragmentShader = /* glsl */ `
 
 interface NeuralPath {
   curve: THREE.CatmullRomCurve3;
-  geometry: THREE.BufferGeometry;
   speed: number;
   offset: number;
   isCrimson: boolean;
+}
+
+function mergeGeometriesSimple(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (const g of geos) {
+    const pos = g.getAttribute("position");
+    totalVerts += pos.count;
+    totalIndices += g.index ? g.index.count : pos.count;
+  }
+
+  const positions = new Float32Array(totalVerts * 3);
+  const indices = new Uint32Array(totalIndices);
+  let vOffset = 0;
+  let iOffset = 0;
+
+  for (const g of geos) {
+    const pos = g.getAttribute("position") as THREE.BufferAttribute;
+    positions.set(pos.array as Float32Array, vOffset * 3);
+    if (g.index) {
+      const idxArr = g.index.array;
+      for (let i = 0; i < idxArr.length; i++) {
+        indices[iOffset + i] = idxArr[i] + vOffset;
+      }
+      iOffset += idxArr.length;
+    } else {
+      for (let i = 0; i < pos.count; i++) {
+        indices[iOffset + i] = i + vOffset;
+      }
+      iOffset += pos.count;
+    }
+    vOffset += pos.count;
+    g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  return merged;
 }
 
 function NeuralConnectome({
@@ -83,13 +121,12 @@ function NeuralConnectome({
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tempVec = useMemo(() => new THREE.Vector3(), []);
 
-  // Build organic 3D neural soma nodes & curved axon pathways
-  const { nodes, paths, combinedLineGeo, particleGeo } = useMemo(() => {
-    const nodeCount = isMobile ? 22 : 38;
+  // Build organic 3D neural soma nodes & curved axon pathways (merged into 3 draw calls)
+  const { nodes, paths, combinedLineGeo, tubeGeos, particleGeo } = useMemo(() => {
+    const nodeCount = isMobile ? 20 : 34;
     const generatedNodes: THREE.Vector3[] = [];
 
     for (let i = 0; i < nodeCount; i++) {
-      // Organic asymmetrical neural cluster distribution (not spherical)
       const t = i / nodeCount;
       const spreadX = (seeded(i * 3 + 1) - 0.35) * 7.8;
       const spreadY = (seeded(i * 3 + 2) - 0.5) * 5.2 + Math.sin(t * Math.PI * 2) * 0.7;
@@ -99,9 +136,14 @@ function NeuralConnectome({
 
     const generatedPaths: NeuralPath[] = [];
     const linePositions: number[] = [];
+    const buckets: [THREE.BufferGeometry[], THREE.BufferGeometry[], THREE.BufferGeometry[]] = [
+      [],
+      [],
+      [],
+    ];
+    let tractCounter = 0;
 
     for (let i = 0; i < nodeCount; i++) {
-      // Connect each node to 2-3 nearest neighbors with curved organic midpoints
       const neighbors = generatedNodes
         .map((pos, idx) => ({ idx, dist: generatedNodes[i].distanceTo(pos) }))
         .filter((n) => n.idx > i && n.dist < 3.6)
@@ -113,13 +155,12 @@ function NeuralConnectome({
         const end = generatedNodes[n.idx];
         const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
 
-        // Organic axonal curvature perpendicular to segment
         mid.x += (seeded(i * 11 + nIdx) - 0.5) * 0.9;
         mid.y += (seeded(i * 17 + nIdx) - 0.5) * 0.9;
         mid.z += (seeded(i * 23 + nIdx) - 0.5) * 0.9;
 
         const curve = new THREE.CatmullRomCurve3([start, mid, end]);
-        const pts = curve.getPoints(20);
+        const pts = curve.getPoints(14);
 
         for (let p = 0; p < pts.length - 1; p++) {
           linePositions.push(
@@ -132,10 +173,15 @@ function NeuralConnectome({
           );
         }
 
-        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        if (generatedPaths.length % 3 === 0) {
+          buckets[tractCounter % 3].push(
+            new THREE.TubeGeometry(curve, 10, 0.011, 5, false)
+          );
+          tractCounter += 1;
+        }
+
         generatedPaths.push({
           curve,
-          geometry: lineGeo,
           speed: 0.22 + seeded(i * 7 + nIdx) * 0.36,
           offset: seeded(i * 13 + nIdx),
           isCrimson: (i + nIdx) % 3 !== 0,
@@ -149,8 +195,11 @@ function NeuralConnectome({
       new THREE.Float32BufferAttribute(linePositions, 3)
     );
 
-    // Custom GPU particle buffer with multi-color crimson / cyan / amber sparks
-    const pCount = isMobile ? 75 : 190;
+    const mergedTubes = buckets.map((arr) =>
+      arr.length > 0 ? mergeGeometriesSimple(arr) : null
+    );
+
+    const pCount = isMobile ? 65 : 165;
     const pPos = new Float32Array(pCount * 3);
     const pScale = new Float32Array(pCount);
     const pPhase = new Float32Array(pCount);
@@ -185,6 +234,7 @@ function NeuralConnectome({
       nodes: generatedNodes,
       paths: generatedPaths,
       combinedLineGeo: combined,
+      tubeGeos: mergedTubes,
       particleGeo: pGeo,
     };
   }, [isMobile]);
@@ -200,7 +250,7 @@ function NeuralConnectome({
   const particleUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uPixelRatio: { value: 1.5 },
+      uPixelRatio: { value: 1.35 },
     }),
     []
   );
@@ -209,9 +259,9 @@ function NeuralConnectome({
     return () => {
       combinedLineGeo.dispose();
       particleGeo.dispose();
-      paths.forEach((p) => p.geometry.dispose());
+      tubeGeos.forEach((g) => g?.dispose());
     };
-  }, [combinedLineGeo, particleGeo, paths]);
+  }, [combinedLineGeo, particleGeo, tubeGeos]);
 
   useFrame((state) => {
     const t = state.clock.getElapsedTime();
@@ -228,8 +278,8 @@ function NeuralConnectome({
     if (introLightRef.current) {
       introLightRef.current.intensity = THREE.MathUtils.lerp(
         introLightRef.current.intensity,
-        introReady ? 5.0 : 0.2,
-        0.05
+        introReady ? 4.8 : 2.2,
+        0.18
       );
     }
 
@@ -365,25 +415,20 @@ function NeuralConnectome({
           <lineBasicMaterial color="#3f3f46" transparent opacity={0.45} />
         </lineSegments>
 
-        {/* Highlighted Multi-Spectrum Main Axon Tracts (Crimson, Cyan & Violet) */}
-        {paths
-          .filter((_, idx) => idx % 3 === 0)
-          .map((path, idx) => {
-            const tractColors = ["#dc2626", "#0ea5e9", "#8b5cf6"];
-            const col = tractColors[idx % tractColors.length];
-            return (
-              <mesh key={idx}>
-                <tubeGeometry args={[path.curve, 16, 0.011, 6, false]} />
-                <meshStandardMaterial
-                  color={col}
-                  emissive={col}
-                  emissiveIntensity={0.85}
-                  roughness={0.3}
-                  metalness={0.7}
-                />
-              </mesh>
-            );
-          })}
+        {/* Highlighted Multi-Spectrum Main Axon Tracts (3 merged draw calls) */}
+        {tubeGeos.map((geo, idx) => {
+          if (!geo) return null;
+          const tractColors = ["#ef4444", "#38bdf8", "#a78bfa"];
+          return (
+            <mesh key={idx} geometry={geo}>
+              <meshBasicMaterial
+                color={tractColors[idx]}
+                transparent
+                opacity={0.78}
+              />
+            </mesh>
+          );
+        })}
 
         {/* Instanced Synaptic Soma Nodes (faceted octahedrons, not balls) */}
         <instancedMesh
@@ -451,7 +496,7 @@ function NeuralConnectome({
       <pointLight
         ref={introLightRef}
         position={[-3.5, -1.2, 3.5]}
-        intensity={0.2}
+        intensity={4.8}
         color="#dc2626"
       />
       <pointLight
@@ -469,53 +514,63 @@ export default function MasterScene({
   scrollProgressRef,
   introReady,
 }: MasterSceneProps) {
-  const [isMobile, setIsMobile] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const [webglOk, setWebglOk] = useState(true);
+  // Lazy-init synchronously so mobile never builds geometry twice (component is ssr: false)
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false
+  );
+  const [reducedMotion] = useState<boolean>(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false
+  );
+  const [webglOk] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      const c = document.createElement("canvas");
+      return Boolean(
+        c.getContext("webgl2") ||
+          c.getContext("webgl") ||
+          c.getContext("experimental-webgl")
+      );
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const updateSize = () => setIsMobile(window.innerWidth < 768);
-    const raf = requestAnimationFrame(() => {
-      updateSize();
-      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-      setReducedMotion(mq.matches);
-      try {
-        const c = document.createElement("canvas");
-        const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
-        if (!gl) setWebglOk(false);
-      } catch {
-        setWebglOk(false);
-      }
-    });
     window.addEventListener("resize", updateSize);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", updateSize);
-    };
+    return () => window.removeEventListener("resize", updateSize);
   }, []);
 
   const fallbackBg = (
-    <div className="fixed inset-0 z-0 bg-[#040406] pointer-events-none">
-      <div
-        className="absolute inset-0 opacity-20"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, #27272a 1px, transparent 1px), linear-gradient(to bottom, #27272a 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-        }}
-      />
-    </div>
+    <div
+      className="fixed inset-0 z-0 pointer-events-none"
+      style={{
+        backgroundColor: "#040406",
+        backgroundImage:
+          "radial-gradient(circle at 22% 30%, rgba(220,38,38,0.16), transparent 46%), radial-gradient(circle at 78% 62%, rgba(56,189,248,0.14), transparent 48%), linear-gradient(to right, rgba(39,39,42,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(39,39,42,0.22) 1px, transparent 1px)",
+        backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+      }}
+    />
   );
 
   if (!webglOk) return fallbackBg;
 
   return (
     <WebGLErrorBoundary fallback={fallbackBg}>
-      <div className="fixed inset-0 z-0 pointer-events-none">
+      <div
+        className="fixed inset-0 z-0 pointer-events-none"
+        style={{
+          backgroundColor: "#040406",
+          backgroundImage:
+            "radial-gradient(circle at 22% 30%, rgba(220,38,38,0.14), transparent 46%), radial-gradient(circle at 78% 62%, rgba(56,189,248,0.12), transparent 48%)",
+        }}
+      >
         <Canvas
-          dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+          dpr={isMobile ? [1, 1.25] : [1, 1.4]}
           camera={{ position: [0.2, 0.15, isMobile ? 8.2 : 6.8], fov: isMobile ? 52 : 44 }}
-          gl={{ antialias: true, powerPreference: "high-performance" }}
+          gl={{ antialias: !isMobile, powerPreference: "high-performance" }}
         >
           <color attach="background" args={["#040406"]} />
           <fog attach="fog" args={["#040406", 6.5, 19]} />

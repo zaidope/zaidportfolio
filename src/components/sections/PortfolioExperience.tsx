@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -32,6 +33,12 @@ import CustomCursor from "@/components/ui/CustomCursor";
 import MagneticButton from "@/components/ui/MagneticButton";
 import ProjectModal from "@/components/ui/ProjectModal";
 import PixelPortrait from "@/components/ui/PixelPortrait";
+import PortalTransitionCurtain from "@/components/ui/PortalTransitionCurtain";
+import {
+  consumePendingArrival,
+  markStudioIntroSeen,
+  setPendingArrival,
+} from "@/components/studio/studioTransition";
 
 const MasterScene = dynamic(() => import("@/components/three/MasterScene"), {
   ssr: false,
@@ -63,19 +70,124 @@ const MARQUEE_ITEMS = [
 ];
 
 export default function PortfolioExperience() {
+  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const timelineTrackRef = useRef<HTMLDivElement>(null);
   const depthRef = useRef<HTMLSpanElement>(null);
   const scrollProgressRef = useRef(0);
+  const pullBackRef = useRef(0);
+  const returnTriggeredRef = useRef(false);
+  const returnTimerRef = useRef<number | null>(null);
 
-  const [introLighting, setIntroLighting] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
+  const [introLighting, setIntroLighting] = useState(true);
+  const [introDone, setIntroDone] = useState(true);
+  const [arrivingFromStudio, setArrivingFromStudio] = useState(false);
+  const [returningToStudio, setReturningToStudio] = useState(false);
+  const [pullBackPct, setPullBackPct] = useState(0);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [activeNode, setActiveNode] = useState<ArchitectureNode>(ARCHITECTURE_NODES[0]);
   const [activeExpIndex, setActiveExpIndex] = useState(0);
   const [activeSkillGroup, setActiveSkillGroup] = useState<string>("ALL");
   const [selectedSkill, setSelectedSkill] = useState<SkillItem>(SKILL_GROUPS[0].items[0]);
   const [activeTimelineIdx, setActiveTimelineIdx] = useState(0);
+
+  const triggerReturnToStudio = useCallback(
+    (mode: "to-studio-end" | "to-studio-wide") => {
+      if (returnTriggeredRef.current) return;
+      returnTriggeredRef.current = true;
+      markStudioIntroSeen();
+      setPendingArrival(mode);
+      setReturningToStudio(true);
+      returnTimerRef.current = window.setTimeout(() => {
+        router.push("/");
+      }, 420);
+    },
+    [router]
+  );
+
+  useEffect(() => {
+    router.prefetch("/");
+    const arrival = consumePendingArrival();
+    let arriveTimer: number | null = null;
+
+    if (arrival === "to-classic") {
+      const raf = requestAnimationFrame(() => {
+        setArrivingFromStudio(true);
+        arriveTimer = window.setTimeout(() => {
+          setArrivingFromStudio(false);
+        }, 90);
+      });
+      return () => {
+        cancelAnimationFrame(raf);
+        if (arriveTimer !== null) window.clearTimeout(arriveTimer);
+      };
+    }
+  }, [router]);
+
+  useEffect(() => {
+    const mountTime = performance.now();
+    const WHEEL_THRESHOLD = 280;
+    const TOUCH_THRESHOLD = 140;
+    let decayTimer: number | null = null;
+    let touchStartY = 0;
+
+    const resetDecay = () => {
+      if (decayTimer !== null) window.clearTimeout(decayTimer);
+      decayTimer = window.setTimeout(() => {
+        if (!returnTriggeredRef.current) {
+          pullBackRef.current = 0;
+          setPullBackPct(0);
+        }
+      }, 650);
+    };
+
+    const addPullEnergy = (amount: number, threshold: number) => {
+      if (returnTriggeredRef.current) return;
+      pullBackRef.current = Math.min(threshold, pullBackRef.current + amount);
+      setPullBackPct(Math.round((pullBackRef.current / threshold) * 100));
+      if (pullBackRef.current >= threshold) {
+        triggerReturnToStudio("to-studio-end");
+      } else {
+        resetDecay();
+      }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (performance.now() - mountTime < 850) return;
+      if (window.scrollY <= 3 && e.deltaY < 0) {
+        addPullEnergy(Math.abs(e.deltaY), WHEEL_THRESHOLD);
+      } else if (e.deltaY > 10 && pullBackRef.current > 0) {
+        pullBackRef.current = 0;
+        setPullBackPct(0);
+      }
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      touchStartY = e.touches[0]?.clientY ?? 0;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (performance.now() - mountTime < 850) return;
+      const curY = e.touches[0]?.clientY ?? 0;
+      const dy = curY - touchStartY;
+      if (window.scrollY <= 3 && dy > 24) {
+        addPullEnergy(dy * 0.65, TOUCH_THRESHOLD);
+        touchStartY = curY;
+      }
+    };
+
+    window.addEventListener("wheel", handleWheel, { passive: true });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchmove", handleTouchMove, { passive: true });
+
+    return () => {
+      if (decayTimer !== null) window.clearTimeout(decayTimer);
+      if (returnTimerRef.current !== null) window.clearTimeout(returnTimerRef.current);
+      window.removeEventListener("wheel", handleWheel);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchmove", handleTouchMove);
+    };
+  }, [triggerReturnToStudio]);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -154,7 +266,36 @@ export default function PortfolioExperience() {
       <div className="film-grain" />
 
       <CustomCursor />
-      <FloatingNav visible={introDone} />
+      <FloatingNav
+        visible={introDone}
+        onOpenStudio={() => triggerReturnToStudio("to-studio-wide")}
+      />
+
+      {/* Scroll-Up Portal Banner to Return to 3D Studio */}
+      {pullBackPct > 0 && !returningToStudio && (
+        <div className="fixed inset-x-0 top-20 z-[60] flex justify-center px-4 pointer-events-none">
+          <div className="border border-sky-500/60 bg-[#06070aeb] px-5 py-2.5 flex items-center gap-3.5 shadow-2xl">
+            <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] tracking-widest text-sky-300 uppercase">
+                {`↑ RETURNING TO 3D STUDIO (${pullBackPct}%)`}
+              </div>
+              <div className="w-48 h-[2px] bg-zinc-800 overflow-hidden">
+                <div
+                  className="h-full bg-sky-400 transition-[width] duration-75"
+                  style={{ width: `${pullBackPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Smooth Iris Portal Curtain (arriving <- Studio or returning -> Studio) */}
+      <PortalTransitionCurtain
+        active={arrivingFromStudio || returningToStudio}
+        tone={returningToStudio ? "to-studio" : "to-classic"}
+      />
 
       {/* Persistent Corner Telemetry (top-right avoids bottom HUD overlap) */}
       <motion.div
@@ -168,6 +309,7 @@ export default function PortfolioExperience() {
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
         </div>
         <span ref={depthRef}>DEPTH: 000%</span>
+        <span className="text-[9px] text-sky-400/70">{"↑ SCROLL UP AT TOP: STUDIO"}</span>
       </motion.div>
 
       <main className="relative z-20">

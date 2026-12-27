@@ -310,32 +310,11 @@ export default function StudioGateAndExterior({
         </group>
       ))}
 
-      {/* Motivated Exterior Architectural Lighting (Cool Dusk Key + Warm Entrance Glow) */}
+      {/* Motivated Exterior Architectural Lighting (Cool Dusk Key + Single Warm Canopy Glow) */}
       <directionalLight
         position={[-7, 12, frontGateZ + 12]}
-        intensity={0.95}
+        intensity={1.15}
         color="#93c5fd"
-      />
-      <pointLight
-        position={[0, 6.2, frontGateZ + 9.2]}
-        intensity={4.8}
-        distance={26}
-        decay={2}
-        color="#7dd3fc"
-      />
-      <pointLight
-        position={[-4.2, 2.5, frontGateZ + 3.2]}
-        intensity={3.6}
-        distance={14}
-        decay={2}
-        color="#ffb169"
-      />
-      <pointLight
-        position={[4.2, 2.5, frontGateZ + 3.2]}
-        intensity={3.6}
-        distance={14}
-        decay={2}
-        color="#ffb169"
       />
 
       {/* Flanking Entrance Planters */}
@@ -437,9 +416,9 @@ export default function StudioGateAndExterior({
           ))}
           {!isLowTier && (
             <pointLight
-              position={[0, -0.45, 0.45]}
-              intensity={4.2}
-              distance={8.5}
+              position={[0, -0.45, 0.85]}
+              intensity={7.2}
+              distance={14.5}
               decay={2}
               color="#ffae63"
             />

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef } from "react";
-import { Environment, Lightformer, MeshReflectorMaterial } from "@react-three/drei";
+import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { ROOM_DIMENSIONS } from "./studioConfig";
 import { StudioTextureSet } from "./proceduralTextures";
@@ -149,11 +149,11 @@ export default function StudioRoom({
   return (
     <group>
       {/* 100% Procedural Local Studio Reflections (Cool Slate + Warm Honey Tungsten) */}
-      <Environment frames={1} resolution={256}>
+      <Environment frames={1} resolution={128}>
         <color attach="background" args={["#07090f"]} />
         <Lightformer
           form="rect"
-          intensity={2.3}
+          intensity={2.6}
           color="#7dd3fc"
           scale={[6.5, 2.2, 1]}
           position={[0, 4.4, -0.5]}
@@ -161,7 +161,7 @@ export default function StudioRoom({
         />
         <Lightformer
           form="rect"
-          intensity={2.2}
+          intensity={2.4}
           color="#ffb169"
           scale={[4.8, 1.8, 1]}
           position={[5.0, 2.2, 0.2]}
@@ -169,7 +169,7 @@ export default function StudioRoom({
         />
         <Lightformer
           form="rect"
-          intensity={1.8}
+          intensity={2.0}
           color="#60a5fa"
           scale={[4.5, 1.8, 1]}
           position={[-5.2, 2.1, -1.2]}
@@ -177,7 +177,7 @@ export default function StudioRoom({
         />
         <Lightformer
           form="rect"
-          intensity={1.4}
+          intensity={1.6}
           color="#c08457"
           scale={[4.0, 1.2, 1]}
           position={[0, 1.2, 5.2]}
@@ -185,35 +185,21 @@ export default function StudioRoom({
         />
       </Environment>
 
-      {/* Poured Concrete Studio Floor with Bump & Subtle Reflections */}
+      {/* Poured Concrete Studio Floor — single-pass PBR sheen (zero redundant reflector pass) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1.05]} receiveShadow>
         <planeGeometry args={[width, depth]} />
-        {isLowTier ? (
-          <meshStandardMaterial
-            map={textures.concreteMap}
-            bumpMap={textures.concreteBump}
-            bumpScale={0.012}
-            roughnessMap={textures.concreteRoughness}
-            color="#15171d"
-            roughness={0.58}
-            metalness={0.22}
-          />
-        ) : (
-          <MeshReflectorMaterial
-            blur={[180, 60]}
-            resolution={256}
-            mixBlur={1}
-            mixStrength={16}
-            roughness={0.78}
-            depthScale={0.9}
-            minDepthThreshold={0.4}
-            maxDepthThreshold={1.3}
-            color="#13151b"
-            metalness={0.44}
-            map={textures.concreteMap}
-            roughnessMap={textures.concreteRoughness}
-          />
-        )}
+        <meshPhysicalMaterial
+          map={textures.concreteMap}
+          bumpMap={textures.concreteBump}
+          bumpScale={0.012}
+          roughnessMap={textures.concreteRoughness}
+          color="#171a22"
+          roughness={isLowTier ? 0.56 : 0.44}
+          metalness={0.32}
+          clearcoat={isLowTier ? 0 : 0.4}
+          clearcoatRoughness={0.34}
+          envMapIntensity={1.45}
+        />
       </mesh>
 
       {/* Back Wall */}
@@ -243,7 +229,7 @@ export default function StudioRoom({
       {/* Vertical Walnut Acoustic Slats over Warm Oak Wings */}
       {[-5.5, -5.2, -4.9, -4.6, -4.3, -4.0, -3.7, -3.4, -3.1, -2.8, 2.0, 2.3, 2.6, 2.9, 3.2, 3.5, 3.8, 4.1, 4.4, 4.7, 5.0, 5.3].map(
         (x, i) => (
-          <mesh key={i} position={[x, height / 2, backWallZ + 0.042]} castShadow receiveShadow>
+          <mesh key={i} position={[x, height / 2, backWallZ + 0.042]} receiveShadow>
             <boxGeometry args={[0.078, height - 0.12, 0.052]} />
             <meshStandardMaterial
               map={textures.walnutMap}
@@ -264,24 +250,6 @@ export default function StudioRoom({
         <boxGeometry args={[0.024, 2.3, 0.02]} />
         <meshBasicMaterial color="#ffb067" />
       </mesh>
-      {!isLowTier && (
-        <>
-          <pointLight
-            position={[-2.45, 2.22, backWallZ + 0.55]}
-            intensity={2.4}
-            distance={6.0}
-            decay={2}
-            color="#38bdf8"
-          />
-          <pointLight
-            position={[1.65, 2.22, backWallZ + 0.55]}
-            intensity={2.6}
-            distance={6.2}
-            decay={2}
-            color="#ff9f50"
-          />
-        </>
-      )}
 
       {/* Left & Right Studio Walls */}
       <mesh
@@ -386,37 +354,19 @@ export default function StudioRoom({
         textures={textures}
       />
 
-      {/* Architectural Walnut Valance Cove Moldings with Concealed Warm/Cool Wash */}
-      <mesh position={[leftWallX + 0.06, 3.68, 0.6]} castShadow>
+      {/* Architectural Walnut Valance Cove Moldings */}
+      <mesh position={[leftWallX + 0.06, 3.68, 0.6]}>
         <boxGeometry args={[0.12, 0.075, depth - 0.8]} />
         <meshStandardMaterial map={textures.walnutMap} roughness={0.54} />
       </mesh>
-      <mesh position={[rightWallX - 0.06, 3.68, 0.6]} castShadow>
+      <mesh position={[rightWallX - 0.06, 3.68, 0.6]}>
         <boxGeometry args={[0.12, 0.075, depth - 0.8]} />
         <meshStandardMaterial map={textures.walnutMap} roughness={0.54} />
       </mesh>
-      <mesh position={[0, height - 0.12, backWallZ + 0.06]} castShadow>
+      <mesh position={[0, height - 0.12, backWallZ + 0.06]}>
         <boxGeometry args={[width - 0.8, 0.075, 0.12]} />
         <meshStandardMaterial map={textures.walnutMap} roughness={0.54} />
       </mesh>
-      {!isLowTier && (
-        <>
-          <pointLight
-            position={[leftWallX + 0.45, 3.3, 1.9]}
-            intensity={1.6}
-            distance={4.8}
-            decay={2}
-            color="#93c5fd"
-          />
-          <pointLight
-            position={[rightWallX - 0.45, 3.3, 1.4]}
-            intensity={1.8}
-            distance={5.0}
-            decay={2}
-            color="#ffba7a"
-          />
-        </>
-      )}
 
       {/* Solid Ceiling & Exterior Roof Slab */}
       <mesh position={[0, height + 0.09, 1.05]} receiveShadow>
@@ -433,7 +383,7 @@ export default function StudioRoom({
 
       {/* Warm Timber Ceiling Baffles Running Front-to-Back */}
       {[-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2].map((bx, i) => (
-        <mesh key={i} position={[bx, height - 0.14, 0.8]} castShadow>
+        <mesh key={i} position={[bx, height - 0.14, 0.8]}>
           <boxGeometry args={[0.065, 0.16, depth - 1.2]} />
           <meshStandardMaterial
             map={textures.honeyOakMap}

@@ -1,11 +1,16 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useRef } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
 import WebGLErrorBoundary from "@/components/three/ErrorBoundary";
 import { ProjectItem } from "@/data/portfolio";
-import { DirectJumpRequest, StudioScrollChapters } from "./studioConfig";
+import {
+  DirectJumpRequest,
+  StudioScrollChapters,
+  evaluateStationLandingPose,
+} from "./studioConfig";
 import { createStudioTextures } from "./proceduralTextures";
 import StudioRoom from "./StudioRoom";
 import StudioScreens from "./StudioScreens";
@@ -16,6 +21,7 @@ import StudioCameraRig from "./StudioCameraRig";
 interface StudioSceneProps {
   scrollProgressRef: React.MutableRefObject<number>;
   directJumpRef: React.MutableRefObject<DirectJumpRequest | null>;
+  initialStationIdx: number;
   introDone: boolean;
   reducedMotion: boolean;
   isLowTier: boolean;
@@ -106,6 +112,7 @@ function StudioDustMotes({ reducedMotion }: { reducedMotion: boolean }) {
 function StudioInterior({
   scrollProgressRef,
   directJumpRef,
+  initialStationIdx,
   introDone,
   reducedMotion,
   isLowTier,
@@ -130,6 +137,7 @@ function StudioInterior({
       <StudioCameraRig
         scrollProgressRef={scrollProgressRef}
         directJumpRef={directJumpRef}
+        initialStationIdx={initialStationIdx}
         introDone={introDone}
         reducedMotion={reducedMotion}
         gateOpenRef={gateOpenRef}
@@ -165,6 +173,7 @@ function StudioInterior({
 export default function StudioScene({
   scrollProgressRef,
   directJumpRef,
+  initialStationIdx,
   introDone,
   reducedMotion,
   isLowTier,
@@ -176,38 +185,59 @@ export default function StudioScene({
   fallback,
 }: StudioSceneProps) {
   const portalRef = useRef<HTMLDivElement | null>(null);
+  const [dpr, setDpr] = useState<number>(isLowTier ? 1 : 1.25);
+
+  const initialCamera = useMemo(() => {
+    if (!introDone) {
+      return {
+        position: [-3.6, 11.8, 25.5] as [number, number, number],
+        fov: 52,
+      };
+    }
+    const pos = new THREE.Vector3();
+    const tgt = new THREE.Vector3();
+    const { fov } = evaluateStationLandingPose(initialStationIdx, pos, tgt);
+    return {
+      position: [pos.x, pos.y, pos.z] as [number, number, number],
+      fov,
+    };
+  }, [introDone, initialStationIdx]);
 
   return (
     <WebGLErrorBoundary fallback={fallback}>
       <div ref={portalRef} className="fixed inset-0 z-10">
         <Canvas
           shadows={{ type: THREE.PCFShadowMap }}
-          dpr={isLowTier ? [1, 1.25] : [1, 1.75]}
+          dpr={dpr}
           camera={{
-            position: introDone ? [0.25, 2.34, 5.75] : [-3.6, 11.8, 25.5],
-            fov: introDone ? 44 : 52,
+            position: initialCamera.position,
+            fov: initialCamera.fov,
             near: 0.1,
             far: 72,
           }}
           gl={{
-            antialias: true,
+            antialias: !isLowTier,
             powerPreference: "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
+            toneMappingExposure: 1.14,
           }}
         >
+          <PerformanceMonitor
+            onDecline={() => setDpr(1)}
+            onIncline={() => setDpr(isLowTier ? 1 : Math.min(1.35, window.devicePixelRatio || 1))}
+          />
           <color attach="background" args={["#06070a"]} />
           <fog attach="fog" args={["#06070a", 18.0, 50]} />
 
-          <ambientLight intensity={0.38} color="#b4ccf0" />
-          <hemisphereLight args={["#7ec8ff", "#1c130e", 0.4]} />
+          <ambientLight intensity={0.48} color="#c2d6f4" />
+          <hemisphereLight args={["#8fd3ff", "#2e2017", 0.56]} />
 
           <directionalLight
             position={[2.4, 4.35, 3.2]}
-            intensity={1.45}
-            color="#e2eeff"
+            intensity={1.6}
+            color="#eef4ff"
             castShadow
-            shadow-mapSize={[1024, 1024]}
+            shadow-mapSize={isLowTier ? [512, 512] : [1024, 1024]}
             shadow-camera-near={0.5}
             shadow-camera-far={18}
             shadow-camera-left={-6}
@@ -218,25 +248,26 @@ export default function StudioScene({
           />
 
           <pointLight
-            position={[-1.0, 3.6, 1.6]}
-            intensity={3.0}
-            distance={10}
+            position={[-1.9, 3.25, 0.8]}
+            intensity={5.4}
+            distance={12.5}
             decay={2}
-            color="#38bdf8"
+            color="#7dd3fc"
           />
 
           <pointLight
-            position={[4.2, 2.4, 0.2]}
-            intensity={2.6}
-            distance={7.5}
+            position={[3.6, 2.55, -0.25]}
+            intensity={5.6}
+            distance={11.5}
             decay={2}
-            color="#fb923c"
+            color="#ffae63"
           />
 
           <Suspense fallback={null}>
             <StudioInterior
               scrollProgressRef={scrollProgressRef}
               directJumpRef={directJumpRef}
+              initialStationIdx={initialStationIdx}
               introDone={introDone}
               reducedMotion={reducedMotion}
               isLowTier={isLowTier}

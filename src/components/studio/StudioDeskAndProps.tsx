@@ -211,14 +211,16 @@ function ArchitectDeskLamp({
             emissiveIntensity={3.2}
           />
         </mesh>
-        {/* Warm tungsten desk pool light */}
-        <pointLight
-          position={[0, -0.1, 0.05]}
-          intensity={isLowTier ? 2.1 : 2.8}
-          distance={3.1}
-          decay={2}
-          color="#ff9d4a"
-        />
+        {/* Warm tungsten desk pool light (skipped on low-tier for FPS) */}
+        {!isLowTier && (
+          <pointLight
+            position={[0, -0.1, 0.05]}
+            intensity={3.2}
+            distance={3.6}
+            decay={2}
+            color="#ff9d4a"
+          />
+        )}
       </group>
     </group>
   );
@@ -429,24 +431,6 @@ export default function StudioDeskAndProps({
           <boxGeometry args={[2.35, 0.016, 0.01]} />
           <meshBasicMaterial color="#ffb067" />
         </mesh>
-        {!isLowTier && (
-          <>
-            <pointLight
-              position={[-0.6, 0.96, -0.58]}
-              intensity={2.2}
-              distance={3.8}
-              decay={2}
-              color="#ffa95c"
-            />
-            <pointLight
-              position={[0.6, 0.96, -0.58]}
-              intensity={2.0}
-              distance={3.8}
-              decay={2}
-              color="#7dd3fc"
-            />
-          </>
-        )}
 
         {/* Stitched Cognac Saddle-Leather Executive Desk Pad */}
         <RoundedBox
@@ -771,15 +755,8 @@ export default function StudioDeskAndProps({
         </mesh>
         <mesh position={[0, 1.75, 0]}>
           <sphereGeometry args={[0.045, 12, 12]} />
-          <meshStandardMaterial color="#ffe0b8" emissive="#ffb067" emissiveIntensity={3.0} />
+          <meshStandardMaterial color="#ffe0b8" emissive="#ffb067" emissiveIntensity={3.2} />
         </mesh>
-        <pointLight
-          position={[0.2, 1.72, 0.2]}
-          intensity={3.6}
-          distance={7.0}
-          decay={2}
-          color="#ffaa5e"
-        />
       </group>
 
       {/* Sculptural Studio Plant between Projection Wall & Desk */}
