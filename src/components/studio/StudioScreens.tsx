@@ -1,16 +1,22 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { ProjectItem } from "@/data/portfolio";
+import { PROJECTS, ProjectItem } from "@/data/portfolio";
 import {
   SCREEN_PLACEMENTS,
   PROJECTOR_UNIT_POSITION,
   StudioScrollChapters,
 } from "./studioConfig";
 import { StudioTextureSet } from "./proceduralTextures";
+import {
+  drawMonitorCanvas,
+  drawProjectorCanvas,
+  drawTvCanvas,
+  drawUltrawideCanvas,
+} from "./mobileScreenTextures";
 import TvScreenContent from "./screens/TvScreenContent";
 import ProjectorWallContent from "./screens/ProjectorWallContent";
 import StandardMonitorContent from "./screens/StandardMonitorContent";
@@ -104,6 +110,96 @@ const beamFragmentShader = /* glsl */ `
   }
 `;
 
+function usePreloadedImage(src: string | null): HTMLImageElement | null {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    let alive = true;
+    const el = new window.Image();
+    el.crossOrigin = "anonymous";
+    el.onload = () => {
+      if (alive) setImg(el);
+    };
+    el.src = src;
+    return () => {
+      alive = false;
+    };
+  }, [src]);
+  return img;
+}
+
+function MobileCanvasScreen({
+  width,
+  height,
+  z,
+  canvasWidth,
+  canvasHeight,
+  onDraw,
+  onClick,
+}: {
+  width: number;
+  height: number;
+  z: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  onDraw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  onClick?: () => void;
+}) {
+  const matRef = useRef<THREE.MeshBasicMaterial>(null);
+
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    return tex;
+  }, [canvasWidth, canvasHeight]);
+
+  useEffect(() => {
+    return () => texture.dispose();
+  }, [texture]);
+
+  useEffect(() => {
+    const paint = () => {
+      const map = matRef.current?.map;
+      if (!map) return;
+      const canvas = map.image as HTMLCanvasElement;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      onDraw(ctx, canvas.width, canvas.height);
+      map.needsUpdate = true;
+    };
+    paint();
+    let active = true;
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) paint();
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [texture, onDraw]);
+
+  return (
+    <mesh
+      position={[0, 0, z]}
+      onClick={(e) => {
+        if (!onClick) return;
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial ref={matRef} map={texture} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export default function StudioScreens({
   textures,
   isLowTier,
@@ -119,6 +215,42 @@ export default function StudioScreens({
   const { television, projector, monitor, ultrawide } = SCREEN_PLACEMENTS;
   const beamMatRef = useRef<THREE.ShaderMaterial>(null);
   const isWideOverview = introDone && chapters.stationIdx === 0;
+
+  const activeExpIdx =
+    mobileOverrides.expIdx !== null ? mobileOverrides.expIdx : chapters.projectorStep;
+  const activeProjIdx =
+    mobileOverrides.projectIdx !== null ? mobileOverrides.projectIdx : chapters.tvStep;
+  const activeMonMode = mobileOverrides.monitorMode ?? "architecture";
+  const activeMonIdx = mobileOverrides.monitorIdx ?? chapters.monitorStep;
+  const activeTimeIdx =
+    mobileOverrides.timelineIdx !== null ? mobileOverrides.timelineIdx : chapters.ultrawideStep;
+
+  const portraitImg = usePreloadedImage(isMobile ? "/zaid-portrait.webp" : null);
+  const activeProjectSrc = isMobile
+    ? PROJECTS[activeProjIdx % PROJECTS.length]?.imageSrc ?? null
+    : null;
+  const projectImg = usePreloadedImage(activeProjectSrc);
+
+  const drawProjector = useMemo(
+    () => (ctx: CanvasRenderingContext2D, w: number, h: number) =>
+      drawProjectorCanvas(ctx, w, h, activeExpIdx, portraitImg),
+    [activeExpIdx, portraitImg]
+  );
+  const drawTv = useMemo(
+    () => (ctx: CanvasRenderingContext2D, w: number, h: number) =>
+      drawTvCanvas(ctx, w, h, activeProjIdx, projectImg),
+    [activeProjIdx, projectImg]
+  );
+  const drawMonitor = useMemo(
+    () => (ctx: CanvasRenderingContext2D, w: number, h: number) =>
+      drawMonitorCanvas(ctx, w, h, activeMonMode, activeMonIdx),
+    [activeMonMode, activeMonIdx]
+  );
+  const drawUltrawide = useMemo(
+    () => (ctx: CanvasRenderingContext2D, w: number, h: number) =>
+      drawUltrawideCanvas(ctx, w, h, activeTimeIdx),
+    [activeTimeIdx]
+  );
 
   const beamUniforms = useMemo(
     () => ({
@@ -211,34 +343,44 @@ export default function StudioScreens({
           <meshBasicMaterial color="#d946ef" transparent opacity={0.5} />
         </mesh>
 
-        <Html
-          transform
-          occlude="blending"
-          portal={portalRef as React.RefObject<HTMLElement>}
-          position={[0, 0, 0.032]}
-          distanceFactor={television.distanceFactor}
-          zIndexRange={[30, 5]}
-          style={{
-            width: `${television.panelWidthPx}px`,
-            height: `${television.panelHeightPx}px`,
-            backfaceVisibility: "hidden",
-          }}
-        >
-          <ScreenFocusTarget
-            isWideOverview={isWideOverview}
-            label="TELEVISION (PROJECTS)"
-            accent="#ef4444"
-            onFocus={() => onJumpToStation(2)}
+        {isMobile ? (
+          <MobileCanvasScreen
+            width={television.width}
+            height={television.height}
+            z={0.03}
+            canvasWidth={1024}
+            canvasHeight={576}
+            onDraw={drawTv}
+            onClick={isWideOverview ? () => onJumpToStation(2) : undefined}
+          />
+        ) : (
+          <Html
+            transform
+            occlude="blending"
+            portal={portalRef as React.RefObject<HTMLElement>}
+            position={[0, 0, 0.032]}
+            distanceFactor={television.distanceFactor}
+            zIndexRange={[30, 5]}
+            style={{
+              width: `${television.panelWidthPx}px`,
+              height: `${television.panelHeightPx}px`,
+              backfaceVisibility: "hidden",
+            }}
           >
-            <TvScreenContent
-              scrollStep={chapters.tvStep}
-              onOpenProject={onOpenProject}
-              reducedMotion={reducedMotion}
-              compactMobile={isMobile}
-              externalIdx={isMobile ? mobileOverrides.projectIdx : null}
-            />
-          </ScreenFocusTarget>
-        </Html>
+            <ScreenFocusTarget
+              isWideOverview={isWideOverview}
+              label="TELEVISION (PROJECTS)"
+              accent="#ef4444"
+              onFocus={() => onJumpToStation(2)}
+            >
+              <TvScreenContent
+                scrollStep={chapters.tvStep}
+                onOpenProject={onOpenProject}
+                reducedMotion={reducedMotion}
+              />
+            </ScreenFocusTarget>
+          </Html>
+        )}
       </group>
 
       {/* ===================================================================== */}
@@ -285,33 +427,43 @@ export default function StudioScreens({
           />
         </mesh>
 
-        <Html
-          transform
-          occlude="blending"
-          portal={portalRef as React.RefObject<HTMLElement>}
-          position={[0, 0, 0.032]}
-          distanceFactor={projector.distanceFactor}
-          zIndexRange={[30, 5]}
-          style={{
-            width: `${projector.panelWidthPx}px`,
-            height: `${projector.panelHeightPx}px`,
-            backfaceVisibility: "hidden",
-          }}
-        >
-          <ScreenFocusTarget
-            isWideOverview={isWideOverview}
-            label="PROJECTION WALL (HERO PROFILE)"
-            accent="#38bdf8"
-            onFocus={() => onJumpToStation(1)}
+        {isMobile ? (
+          <MobileCanvasScreen
+            width={projector.width}
+            height={projector.height}
+            z={0.03}
+            canvasWidth={1024}
+            canvasHeight={576}
+            onDraw={drawProjector}
+            onClick={isWideOverview ? () => onJumpToStation(1) : undefined}
+          />
+        ) : (
+          <Html
+            transform
+            occlude="blending"
+            portal={portalRef as React.RefObject<HTMLElement>}
+            position={[0, 0, 0.032]}
+            distanceFactor={projector.distanceFactor}
+            zIndexRange={[30, 5]}
+            style={{
+              width: `${projector.panelWidthPx}px`,
+              height: `${projector.panelHeightPx}px`,
+              backfaceVisibility: "hidden",
+            }}
           >
-            <ProjectorWallContent
-              scrollStep={chapters.projectorStep}
-              reducedMotion={reducedMotion}
-              compactMobile={isMobile}
-              externalIdx={isMobile ? mobileOverrides.expIdx : null}
-            />
-          </ScreenFocusTarget>
-        </Html>
+            <ScreenFocusTarget
+              isWideOverview={isWideOverview}
+              label="PROJECTION WALL (HERO PROFILE)"
+              accent="#38bdf8"
+              onFocus={() => onJumpToStation(1)}
+            >
+              <ProjectorWallContent
+                scrollStep={chapters.projectorStep}
+                reducedMotion={reducedMotion}
+              />
+            </ScreenFocusTarget>
+          </Html>
+        )}
       </group>
 
       {/* Ceiling-Mounted Studio-White Projector Hardware */}
@@ -420,34 +572,43 @@ export default function StudioScreens({
           />
         </mesh>
 
-        <Html
-          transform
-          occlude="blending"
-          portal={portalRef as React.RefObject<HTMLElement>}
-          position={[0, 0, 0.022]}
-          distanceFactor={monitor.distanceFactor}
-          zIndexRange={[30, 5]}
-          style={{
-            width: `${monitor.panelWidthPx}px`,
-            height: `${monitor.panelHeightPx}px`,
-            backfaceVisibility: "hidden",
-          }}
-        >
-          <ScreenFocusTarget
-            isWideOverview={isWideOverview}
-            label="DESKTOP MONITOR (STACK)"
-            accent="#f59e0b"
-            onFocus={() => onJumpToStation(3)}
+        {isMobile ? (
+          <MobileCanvasScreen
+            width={monitor.width}
+            height={monitor.height}
+            z={0.021}
+            canvasWidth={768}
+            canvasHeight={480}
+            onDraw={drawMonitor}
+            onClick={isWideOverview ? () => onJumpToStation(3) : undefined}
+          />
+        ) : (
+          <Html
+            transform
+            occlude="blending"
+            portal={portalRef as React.RefObject<HTMLElement>}
+            position={[0, 0, 0.022]}
+            distanceFactor={monitor.distanceFactor}
+            zIndexRange={[30, 5]}
+            style={{
+              width: `${monitor.panelWidthPx}px`,
+              height: `${monitor.panelHeightPx}px`,
+              backfaceVisibility: "hidden",
+            }}
           >
-            <StandardMonitorContent
-              scrollStep={chapters.monitorStep}
-              reducedMotion={reducedMotion}
-              compactMobile={isMobile}
-              externalMode={isMobile ? mobileOverrides.monitorMode : null}
-              externalIdx={isMobile ? mobileOverrides.monitorIdx : null}
-            />
-          </ScreenFocusTarget>
-        </Html>
+            <ScreenFocusTarget
+              isWideOverview={isWideOverview}
+              label="DESKTOP MONITOR (STACK)"
+              accent="#f59e0b"
+              onFocus={() => onJumpToStation(3)}
+            >
+              <StandardMonitorContent
+                scrollStep={chapters.monitorStep}
+                reducedMotion={reducedMotion}
+              />
+            </ScreenFocusTarget>
+          </Html>
+        )}
       </group>
 
       {/* ===================================================================== */}
@@ -511,33 +672,43 @@ export default function StudioScreens({
           />
         </mesh>
 
-        <Html
-          transform
-          occlude="blending"
-          portal={portalRef as React.RefObject<HTMLElement>}
-          position={[0, 0, 0.024]}
-          distanceFactor={ultrawide.distanceFactor}
-          zIndexRange={[30, 5]}
-          style={{
-            width: `${ultrawide.panelWidthPx}px`,
-            height: `${ultrawide.panelHeightPx}px`,
-            backfaceVisibility: "hidden",
-          }}
-        >
-          <ScreenFocusTarget
-            isWideOverview={isWideOverview}
-            label="ULTRAWIDE (TIMELINE & CONTACT)"
-            accent="#10b981"
-            onFocus={() => onJumpToStation(4)}
+        {isMobile ? (
+          <MobileCanvasScreen
+            width={ultrawide.width}
+            height={ultrawide.height}
+            z={0.023}
+            canvasWidth={1024}
+            canvasHeight={432}
+            onDraw={drawUltrawide}
+            onClick={isWideOverview ? () => onJumpToStation(4) : undefined}
+          />
+        ) : (
+          <Html
+            transform
+            occlude="blending"
+            portal={portalRef as React.RefObject<HTMLElement>}
+            position={[0, 0, 0.024]}
+            distanceFactor={ultrawide.distanceFactor}
+            zIndexRange={[30, 5]}
+            style={{
+              width: `${ultrawide.panelWidthPx}px`,
+              height: `${ultrawide.panelHeightPx}px`,
+              backfaceVisibility: "hidden",
+            }}
           >
-            <UltrawideMonitorContent
-              scrollStep={chapters.ultrawideStep}
-              reducedMotion={reducedMotion}
-              compactMobile={isMobile}
-              externalIdx={isMobile ? mobileOverrides.timelineIdx : null}
-            />
-          </ScreenFocusTarget>
-        </Html>
+            <ScreenFocusTarget
+              isWideOverview={isWideOverview}
+              label="ULTRAWIDE (TIMELINE & CONTACT)"
+              accent="#10b981"
+              onFocus={() => onJumpToStation(4)}
+            >
+              <UltrawideMonitorContent
+                scrollStep={chapters.ultrawideStep}
+                reducedMotion={reducedMotion}
+              />
+            </ScreenFocusTarget>
+          </Html>
+        )}
       </group>
     </group>
   );

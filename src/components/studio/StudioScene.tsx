@@ -224,10 +224,10 @@ export default function StudioScene({
 
   return (
     <WebGLErrorBoundary fallback={fallback}>
-      <div ref={portalRef} className="fixed inset-0 z-10">
+      <div ref={portalRef} className="fixed inset-0 z-10 h-[100dvh] w-full touch-pan-y">
         <Canvas
           shadows={isMobile ? false : { type: THREE.PCFShadowMap }}
-          dpr={isMobile ? 1 : dpr}
+          dpr={isMobile ? [1, 2] : dpr}
           camera={{
             position: initialCamera.position,
             fov: initialCamera.fov,
@@ -235,7 +235,7 @@ export default function StudioScene({
             far: 72,
           }}
           gl={{
-            antialias: !isLowTier && !isMobile,
+            antialias: isMobile ? true : !isLowTier,
             powerPreference: "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: isMobile ? 1.2 : 1.14,

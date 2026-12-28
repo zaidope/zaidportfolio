@@ -252,12 +252,12 @@ export default function StudioGateAndExterior({
           roughness={0.58}
         />
       </mesh>
-      <mesh position={[0, 0.044, frontGateZ + 1.3]} receiveShadow>
+      <mesh position={[0, 0.048, frontGateZ + 1.31]} receiveShadow>
         <boxGeometry args={[6.22, 0.016, 0.08]} />
         <meshStandardMaterial color="#2b241d" roughness={0.45} metalness={0.65} />
       </mesh>
-      <mesh position={[0, 0.01, frontGateZ + 1.27]}>
-        <boxGeometry args={[5.8, 0.014, 0.02]} />
+      <mesh position={[0, 0.015, frontGateZ + 1.295]}>
+        <boxGeometry args={[5.8, 0.016, 0.016]} />
         <meshBasicMaterial color="#ffba70" />
       </mesh>
 

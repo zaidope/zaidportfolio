@@ -148,8 +148,9 @@ export default function StudioCameraRig({
     const f = directFlightRef.current;
     if (f.active) {
       const userScrolledAway =
-        f.elapsed > 0.15 &&
-        Math.abs(scrollProgressRef.current - f.destScroll) > 0.018;
+        f.elapsed > 0.18 &&
+        Math.abs(scrollProgressRef.current - f.destScroll) >
+          (isPortrait ? 0.032 : 0.018);
       if (userScrolledAway) {
         f.active = false;
       } else {
@@ -164,7 +165,7 @@ export default function StudioCameraRig({
         baseTarget.current.lerpVectors(f.startTarget, f.endTarget, u);
         activeTargetRef.current.copy(baseTarget.current);
 
-        const flightParallax = reducedMotion ? 0 : 0.035;
+        const flightParallax = reducedMotion || isPortrait ? 0 : 0.035;
         lookDir.current.subVectors(baseTarget.current, basePos.current).normalize();
         rightVec.current.crossVectors(lookDir.current, upVec.current).normalize();
         finalPos.current
@@ -213,11 +214,12 @@ export default function StudioCameraRig({
       onChaptersChange(chapters);
     }
 
-    const parallaxScale = reducedMotion
-      ? 0
-      : chapters.stationIdx === 0
-      ? 0.14
-      : 0.035;
+    const parallaxScale =
+      reducedMotion || isPortrait
+        ? 0
+        : chapters.stationIdx === 0
+        ? 0.14
+        : 0.035;
     lookDir.current.subVectors(baseTarget.current, basePos.current).normalize();
     rightVec.current.crossVectors(lookDir.current, upVec.current).normalize();
 
