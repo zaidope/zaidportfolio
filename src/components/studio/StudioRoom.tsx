@@ -140,7 +140,7 @@ function FramedStudioPrint({
   );
 }
 
-export default function StudioRoom({
+const StudioRoom = React.memo(function StudioRoom({
   textures,
   isLowTier,
   isMobile = false,
@@ -423,4 +423,6 @@ export default function StudioRoom({
       ))}
     </group>
   );
-}
+});
+
+export default StudioRoom;

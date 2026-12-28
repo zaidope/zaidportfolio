@@ -178,7 +178,7 @@ function StudioInterior({
   );
 }
 
-export default function StudioScene({
+const StudioScene = React.memo(function StudioScene({
   scrollProgressRef,
   directJumpRef,
   initialStationIdx,
@@ -308,4 +308,6 @@ export default function StudioScene({
       </div>
     </WebGLErrorBoundary>
   );
-}
+});
+
+export default StudioScene;

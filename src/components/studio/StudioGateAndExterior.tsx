@@ -200,7 +200,7 @@ function GlassSlidingDoor({
  * Slate-stone courtyard walkway, warm brushed-bronze bollards, timber-cladded facade,
  * timber-soffit entrance canopy, potted foliage, and twin smoked-glass sliding doors.
  */
-export default function StudioGateAndExterior({
+const StudioGateAndExterior = React.memo(function StudioGateAndExterior({
   textures,
   gateOpenRef,
   isLowTier,
@@ -461,4 +461,6 @@ export default function StudioGateAndExterior({
       </group>
     </group>
   );
-}
+});
+
+export default StudioGateAndExterior;

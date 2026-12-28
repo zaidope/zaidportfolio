@@ -369,7 +369,7 @@ function StudioPlant({ position }: { position: [number, number, number] }) {
   );
 }
 
-export default function StudioDeskAndProps({
+const StudioDeskAndProps = React.memo(function StudioDeskAndProps({
   textures,
   isLowTier,
 }: StudioDeskAndPropsProps) {
@@ -995,4 +995,6 @@ export default function StudioDeskAndProps({
       </group>
     </group>
   );
-}
+});
+
+export default StudioDeskAndProps;

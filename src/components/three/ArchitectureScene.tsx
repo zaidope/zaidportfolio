@@ -124,17 +124,19 @@ function EcosystemGraph({ selectedId, onSelect }: ArchitectureSceneProps) {
     return pairs;
   }, []);
 
+  const targetCamPosRef = useMemo(() => new THREE.Vector3(), []);
+
   useFrame((state, delta) => {
     if (groupRef.current) {
       groupRef.current.rotation.y += delta * 0.06;
     }
 
-    const targetCamPos = new THREE.Vector3(
+    targetCamPosRef.set(
       activeNode.position[0] * 0.3,
       activeNode.position[1] * 0.3,
       6.5
     );
-    state.camera.position.lerp(targetCamPos, 0.035);
+    state.camera.position.lerp(targetCamPosRef, 0.035);
     state.camera.lookAt(0, 0, 0);
   });
 
@@ -248,7 +250,11 @@ export default function ArchitectureScene({
         data-cursor="DRAG 3D"
         className="w-full h-[320px] sm:h-[420px] md:h-[520px] relative border border-zinc-800/90 bg-[#050508] touch-pan-y"
       >
-        <Canvas camera={{ position: [0, 0, 6.5], fov: 44 }} dpr={[1, 1.75]}>
+        <Canvas
+          camera={{ position: [0, 0, 6.5], fov: 44 }}
+          dpr={[1, 1.4]}
+          gl={{ powerPreference: "high-performance" }}
+        >
           <color attach="background" args={["#050508"]} />
           <ambientLight intensity={0.45} />
           <directionalLight position={[4, 5, 5]} intensity={1.8} />

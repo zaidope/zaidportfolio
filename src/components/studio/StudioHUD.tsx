@@ -164,7 +164,7 @@ export default function StudioHUD({
 
       {/* Mobile Synced Thumb Console (keeps live 3D screen fully visible right above!) */}
       {isMobile && introDone && activeStationIdx >= 1 && !inClassicPortal && (
-        <div className="md:hidden fixed inset-x-3 bottom-[68px] z-40 border border-zinc-800/90 bg-[#06070ce8] backdrop-blur-sm p-3 shadow-2xl">
+        <div className="md:hidden fixed inset-x-3 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 border border-zinc-800/90 bg-[#06070ce8] backdrop-blur-sm p-3 shadow-2xl">
           {activeStationIdx === 1 && (
             <div className="space-y-2">
               <div className="grid grid-cols-3 gap-1.5">
@@ -425,7 +425,7 @@ export default function StudioHUD({
       {/* Bottom Camera Station Selector Rail */}
       <nav
         aria-label="Studio Camera Stations"
-        className={`fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-24px)] max-w-3xl border border-zinc-800/90 bg-[#06070ae0] backdrop-blur-sm px-2 sm:px-3 py-2 sm:py-2.5 transition-all duration-500 ${
+        className={`fixed bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-24px)] max-w-3xl border border-zinc-800/90 bg-[#06070ae0] backdrop-blur-sm px-2 sm:px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:py-2.5 transition-all duration-500 ${
           introDone
             ? "opacity-100 translate-y-0 pointer-events-auto visible"
             : "opacity-0 translate-y-4 pointer-events-none invisible"

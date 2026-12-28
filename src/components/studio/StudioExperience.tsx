@@ -37,6 +37,7 @@ const StudioScene = dynamic(() => import("./StudioScene"), {
 export default function StudioExperience() {
   const router = useRouter();
   const scrollProgressRef = useRef(0);
+  const lastReportedScrollRef = useRef(0);
   const lenisRef = useRef<Lenis | null>(null);
   const navTriggeredRef = useRef(false);
   const directJumpRef = useRef<DirectJumpRequest | null>(null);
@@ -155,7 +156,24 @@ export default function StudioExperience() {
     const handleScrollValue = (pRaw: number) => {
       const p = Math.max(0, Math.min(1, pRaw || 0));
       scrollProgressRef.current = p;
-      setScrollProgress(p);
+
+      // Throttle React state updates to avoid re-rendering at 120Hz while keeping 3D ref instant
+      const prev = lastReportedScrollRef.current;
+      const crossedWide = (prev < 0.05) !== (p < 0.05);
+      const crossedPortal =
+        (prev < STATION_SCROLL_RANGES.classicPortalStart) !==
+        (p < STATION_SCROLL_RANGES.classicPortalStart);
+      if (
+        crossedWide ||
+        crossedPortal ||
+        p === 0 ||
+        p === 1 ||
+        Math.abs(p - prev) >= 0.006
+      ) {
+        lastReportedScrollRef.current = p;
+        setScrollProgress(p);
+      }
+
       if (
         p >= STATION_SCROLL_RANGES.classicPortalTrigger &&
         !navTriggeredRef.current
@@ -256,6 +274,7 @@ export default function StudioExperience() {
 
     const targetScroll = st.scrollCenter;
     scrollProgressRef.current = targetScroll;
+    lastReportedScrollRef.current = targetScroll;
     setScrollProgress(targetScroll);
     setChapters(getStudioScrollChapters(targetScroll));
 

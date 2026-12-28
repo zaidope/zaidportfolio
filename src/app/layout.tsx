@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Syne, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -20,10 +20,17 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#040406",
+};
+
 export const metadata: Metadata = {
   title: "ZAID. — AI Systems Engineer & Product Builder",
   description:
-    "Immersive 3D engineering portfolio of Zaid. AI Systems Engineering, Computer Vision, Geospatial Systems, and Research.",
+    "Immersive 3D engineering portfolio of Zaid Azeemulla. AI Systems Engineering, Computer Vision, Geospatial Systems, and Research.",
 };
 
 export default function RootLayout({
