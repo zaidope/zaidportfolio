@@ -463,7 +463,7 @@ const StudioDeskAndProps = React.memo(function StudioDeskAndProps({
         </RoundedBox>
 
         {/* Studio Reference Monitor Speakers */}
-        <StudioSpeaker position={[-1.16, 0.76, -0.14]} rotationY={0.32} textures={textures} />
+        <StudioSpeaker position={[-1.2, 0.76, -0.05]} rotationY={0.22} textures={textures} />
         <StudioSpeaker position={[1.14, 0.76, -0.16]} rotationY={-0.32} textures={textures} />
 
         {/* Audio Interface / DAC */}

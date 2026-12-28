@@ -15,6 +15,7 @@ import { createStudioTextures } from "./proceduralTextures";
 import StudioRoom from "./StudioRoom";
 import StudioScreens, { MobileScreenOverrides } from "./StudioScreens";
 import StudioDeskAndProps from "./StudioDeskAndProps";
+import StudioDecor from "./StudioDecor";
 import StudioGateAndExterior from "./StudioGateAndExterior";
 import StudioCameraRig from "./StudioCameraRig";
 
@@ -161,6 +162,7 @@ function StudioInterior({
         isLowTier={isLowTier || isMobile}
       />
       <StudioDeskAndProps textures={textures} isLowTier={isLowTier || isMobile} />
+      <StudioDecor textures={textures} />
       <StudioScreens
         textures={textures}
         isLowTier={isLowTier}
@@ -195,7 +197,7 @@ const StudioScene = React.memo(function StudioScene({
   fallback,
 }: StudioSceneProps) {
   const portalRef = useRef<HTMLDivElement | null>(null);
-  const [dpr, setDpr] = useState<number>(isLowTier || isMobile ? 1 : 1.25);
+  const [dpr, setDpr] = useState<number>(isLowTier || isMobile ? 1 : 1.5);
 
   const initialCamera = useMemo(() => {
     if (!introDone) {
@@ -238,14 +240,14 @@ const StudioScene = React.memo(function StudioScene({
             antialias: isMobile ? true : !isLowTier,
             powerPreference: "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: isMobile ? 1.2 : 1.14,
+            toneMappingExposure: isMobile ? 1.24 : 1.18,
           }}
         >
           {!isMobile && (
             <PerformanceMonitor
               onDecline={() => setDpr(1)}
               onIncline={() =>
-                setDpr(isLowTier ? 1 : Math.min(1.35, window.devicePixelRatio || 1))
+                setDpr(isLowTier ? 1 : Math.min(1.6, window.devicePixelRatio || 1))
               }
             />
           )}
